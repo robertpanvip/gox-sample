@@ -16,6 +16,7 @@ use (
 	./examples/icon-gallery
 	./examples/widget-showcase
 	./examples/web-widget-showcase
+	./examples/rn-ports/calculator
 	./cmd/gox-tui
 	./cmd/gox-idea
 	./cmd/gox-term

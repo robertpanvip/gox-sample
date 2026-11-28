@@ -1,0 +1,64 @@
+// Calculator 界面 —— 移植自 React Native Windows 官方示例 App.tsx 的 render()。
+// 布局属性逐项对齐 RN StyleSheet：
+//   container: {flex:1, backgroundColor:'#dddddd'}
+//   textRow:   {padding:5, alignItems:'flex-end'}
+//   text:      {padding:5, fontSize:36}
+//   buttonRow: {flex:1, flexDirection:'row'}
+//   button:    {flex:1, justifyContent:'center', alignItems:'center',
+//               backgroundColor:'#eeeeee', borderWidth:1, borderColor:'#dddddd'}
+//   buttonText:{fontSize:18}
+// 数字键额外 buttonNumeric: {backgroundColor:'#fcfcfc'}。
+//
+// GX 书写约定：组件名大写开头（<CalcButton/>），原生标签小写（<div/>）。
+package main
+
+import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+
+// is_numeric_name 对齐 RN !isNaN(Number(name))：纯数字按钮名。
+func is_numeric_name(s string) bool {
+    if s == "" { return false }
+    for _, r := range s {
+        if r < '0' || r > '9' { return false }
+    }
+    return true
+}
+
+// CalcButton 对齐 RN class CalcButton：TouchableHighlight(样式 button + 数字键变体) + Text。
+// onPress 回调经 props.onPress 回传按钮名（GX 用 gxscene.Handler 事件包装）。
+pub func CalcButton(props gxscene.Props) *gxscene.Instance {
+    label := gxscene.get[string](props, "label")
+    on_press := gxscene.get[gxscene.Handler](props, "onPress")
+    bg := "#eeeeee"
+    if is_numeric_name(label()) {
+        bg = "#fcfcfc"
+    }
+    return <div flex="1"
+        justify-content="center"
+        align-items="center"
+        bg={bg}
+        border-width="1"
+        border-color="#dddddd"
+        onClick={on_press}>
+        <span font-size="18">{label()}</span>
+    </div>
+}
+
+// build_calc_view 构建与 RN render() 一一对应的场景树。
+// display: 当前显示文本；on_press: 按钮回调（由调用方包成 gxscene.Handler）。
+pub func build_calc_view(display string, on_press gxscene.Handler) *gxscene.Instance {
+    return <div flex-direction="column"
+        flex="1"
+        bg="#dddddd"
+        height="640"
+        width="400">
+        <div padding="5"
+            align-items="flex-end">
+            <span padding="5" font-size="36">{display}</span>
+        </div>
+        <div flex="1" flex-direction="row"><CalcButton label="CE" onPress={on_press}/><CalcButton label="C" onPress={on_press}/><CalcButton label="⌫" onPress={on_press}/><CalcButton label="÷" onPress={on_press}/></div>
+        <div flex="1" flex-direction="row"><CalcButton label="7" onPress={on_press}/><CalcButton label="8" onPress={on_press}/><CalcButton label="9" onPress={on_press}/><CalcButton label="×" onPress={on_press}/></div>
+        <div flex="1" flex-direction="row"><CalcButton label="4" onPress={on_press}/><CalcButton label="5" onPress={on_press}/><CalcButton label="6" onPress={on_press}/><CalcButton label="−" onPress={on_press}/></div>
+        <div flex="1" flex-direction="row"><CalcButton label="1" onPress={on_press}/><CalcButton label="2" onPress={on_press}/><CalcButton label="3" onPress={on_press}/><CalcButton label="+" onPress={on_press}/></div>
+        <div flex="1" flex-direction="row"><CalcButton label="±" onPress={on_press}/><CalcButton label="0" onPress={on_press}/><CalcButton label="." onPress={on_press}/><CalcButton label="=" onPress={on_press}/></div>
+    </div>
+}
