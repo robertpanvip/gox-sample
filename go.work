@@ -22,6 +22,7 @@ use (
 	./examples/rn-ports/profile
 	./examples/rn-ports/shop-list
 	./examples/rn-ports/card-shadow
+	./examples/rn-ports/food-info-header
 	./cmd/gox-tui
 	./cmd/gox-idea
 	./cmd/gox-term
