@@ -1,0 +1,30 @@
+// 排序箭头翻转界面 —— 移植自 EleTeam/Shop-React-Native 的
+// pages/FoodsList.js:196 与 pages/Search.js:404：
+//   transform: [{ rotate: this.state.angleRotation.interpolate({
+//       inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }]
+// 用户点击排序方式时，箭头图标旋转 180°（升序 ↔ 降序）。
+// GX 三端此前把 transform prop 解析后丢弃（绘制端零消费），箭头不会翻转。
+// 本样本用一条"左红右蓝"的渐变条模拟箭头：旋转 180° 后变成"左蓝右红"，
+// transform 直接落在该叶节点自身（与 RN Animated.Image 一致）。
+package main
+
+import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+
+// SortArrow 排序箭头：单节点 + 不对称横向渐变，transform 作用于自身。
+pub func SortArrow(props gxscene.Props) *gxscene.Instance {
+    angle := gxscene.get[string](props, "angle")
+    a := angle()
+    return <div width="120" height="24"
+        bg="linear-gradient(90deg, #ef4444 0%, #3b82f6 100%)"
+        transform={a}/>
+}
+
+// Build_transform_rotate_view 上下两行：静止箭头 + 翻转 180° 箭头，便于对照。
+pub func Build_transform_rotate_view(handler gxscene.Handler) *gxscene.Instance {
+    return <div flex="1" bg="#f8fafc" align-items="center" padding-top="40">
+        <span font-size="15" color="#334155" margin-top="0">排序箭头（静止 0deg）</span>
+        <SortArrow angle="rotate(0deg)" handler={handler}/>
+        <span font-size="15" color="#334155" margin-top="28">点击排序后（翻转 180deg）</span>
+        <SortArrow angle="rotate(180deg)" handler={handler}/>
+    </div>
+}

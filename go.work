@@ -23,6 +23,7 @@ use (
 	./examples/rn-ports/shop-list
 	./examples/rn-ports/card-shadow
 	./examples/rn-ports/food-info-header
+	./examples/rn-ports/transform-rotate
 	./cmd/gox-tui
 	./cmd/gox-idea
 	./cmd/gox-term
