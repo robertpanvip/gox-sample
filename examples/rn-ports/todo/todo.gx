@@ -1,0 +1,79 @@
+// Todo 状态机 —— 移植自常见 RN Todo 示例（SudarshanGiri/todo-app App.js 的核心逻辑）。
+//   addTodo / toggleTodo / deleteTodo / clearCompleted / filter(all|active|completed)
+// 逐分支对齐 RN，测试脚本用同一组操作序列对比两端，精确抓差异。
+package main
+
+import "strconv"
+import "strings"
+
+pub type todo_item struct {
+    id        string
+    text      string
+    completed bool
+}
+
+pub type todo_store struct {
+    items  []todo_item
+    next   int
+}
+
+pub func new_store() todo_store {
+    return todo_store{items: []todo_item{}, next: 1}
+}
+
+// add_todo 对齐 RN addTodo：trim 非空才添加，id 递增，completed=false。
+pub func (s *todo_store) add_todo(raw string) bool {
+    t := strings.TrimSpace(raw)
+    if t == "" { return false }
+    s.items = append(s.items, todo_item{id: strconv.Itoa(s.next), text: t, completed: false})
+    s.next++
+    return true
+}
+
+// toggle_todo 对齐 RN toggleTodo：翻转指定 id 的 completed。
+pub func (s *todo_store) toggle_todo(id string) {
+    for i := 0; i < len(s.items); i++ {
+        if s.items[i].id == id {
+            s.items[i].completed = !s.items[i].completed
+            return
+        }
+    }
+}
+
+// delete_todo 对齐 RN deleteTodo。
+pub func (s *todo_store) delete_todo(id string) {
+    out := []todo_item{}
+    for _, it := range s.items {
+        if it.id != id { out = append(out, it) }
+    }
+    s.items = out
+}
+
+// clear_completed 对齐 RN clearCompleted。
+pub func (s *todo_store) clear_completed() {
+    out := []todo_item{}
+    for _, it := range s.items {
+        if !it.completed { out = append(out, it) }
+    }
+    s.items = out
+}
+
+// filter_todos 对齐 RN filteredTodos：all/active/completed。
+pub func (s *todo_store) filter_todos(f string) []todo_item {
+    out := []todo_item{}
+    for _, it := range s.items {
+        if f == "active" && it.completed { continue }
+        if f == "completed" && !it.completed { continue }
+        out = append(out, it)
+    }
+    return out
+}
+
+// remaining 对齐 RN remainingCount。
+pub func (s *todo_store) remaining() int {
+    n := 0
+    for _, it := range s.items {
+        if !it.completed { n++ }
+    }
+    return n
+}
