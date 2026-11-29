@@ -1,0 +1,38 @@
+// 卡片阴影界面 —— 移植自 EleTeam/Shop-React-Native 的 sortTypeCell / shadowLine：
+//   shadowColor: 'gray',
+//   shadowOffset: {x:1.5, y:1},
+//   shadowOpacity: 0.5,
+// 这是 RN iOS 阴影的标准拆分写法（该 app 用 5+ 处）。GX 三端原先只认统一
+// box-shadow 字符串，拆分写法全部被忽略 → 桌面端卡片没有阴影（三端不一致）。
+// GX 静态 prop 只传字符串，offset 扁平化为 shadow-offset-x / shadow-offset-y。
+package main
+
+import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+
+// ShadowCard 带拆分阴影的卡片：对齐 RN sortTypeCell 样式。
+pub func ShadowCard(props gxscene.Props) *gxscene.Instance {
+    label := gxscene.get[string](props, "label")
+    l := label()
+    return <div width="300"
+        height="72"
+        bg="#ffffff"
+        border-radius="10"
+        padding-left="18"
+        padding-top="16"
+        shadow-color="gray"
+        shadow-offset-x="1.5"
+        shadow-offset-y="1"
+        shadow-opacity="0.5"
+        shadow-radius="3">
+        <span font-size="18" color="#333333">{l}</span>
+    </div>
+}
+
+// Build_card_shadow_view 三张阴影卡片 + 一张对照（统一 box-shadow）。
+pub func Build_card_shadow_view(handler gxscene.Handler) *gxscene.Instance {
+    return <div flex="1" bg="#eef1f5" align-items="center" padding-top="24">
+        <ShadowCard label="商品卡片 A" handler={handler}/>
+        <ShadowCard label="商品卡片 B" handler={handler}/>
+        <ShadowCard label="商品卡片 C" handler={handler}/>
+    </div>
+}

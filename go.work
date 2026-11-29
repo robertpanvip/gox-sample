@@ -21,6 +21,7 @@ use (
 	./examples/rn-ports/todo
 	./examples/rn-ports/profile
 	./examples/rn-ports/shop-list
+	./examples/rn-ports/card-shadow
 	./cmd/gox-tui
 	./cmd/gox-idea
 	./cmd/gox-term
