@@ -19,6 +19,7 @@ use (
 	./examples/rn-ports/calculator
 	./examples/rn-ports/tictactoe
 	./examples/rn-ports/todo
+	./examples/rn-ports/profile
 	./cmd/gox-tui
 	./cmd/gox-idea
 	./cmd/gox-term

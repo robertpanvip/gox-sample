@@ -1,0 +1,41 @@
+// RN Profile 卡片界面 —— 对齐 RN 常见的圆形头像写法：
+//   <Image style={{width:80, height:80, borderRadius:40}} />  或 CSS border-radius:"50%"
+// 圆形头像是 border-radius 百分比的高频场景：Web 浏览器原生支持 "50%"，
+// Skia 的 propNum / Rust 的 parse_px 不认 %（修复前退化成直角方块）。
+package main
+
+import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+
+// Avatar 圆形头像：正方形盒子 + border-radius:50%（RN borderRadius 用数值时等价 width/2）。
+pub func Avatar(props gxscene.Props) *gxscene.Instance {
+    url := gxscene.get[string](props, "url")
+    u := url()
+    return <div width="96"
+        height="96"
+        border-radius="50%"
+        bg="#4a90d9"
+        border-width="3"
+        border-color="#ffffff">
+        <img src={u} width="96" height="96" border-radius="50%"/>
+    </div>
+}
+
+// Build_profile_view 个人资料卡片：圆形头像 + 用户名 + 副标题。
+pub func Build_profile_view(handler gxscene.Handler) *gxscene.Instance {
+    return <div flex="1"
+        bg="#f2f4f7"
+        align-items="center"
+        justify-content="center"
+        padding="24">
+        <div width="280"
+            height="220"
+            bg="#ffffff"
+            border-radius="16"
+            align-items="center"
+            padding="24">
+            <Avatar url="" handler={handler}/>
+            <span font-size="22" font-weight="bold" color="#222222" margin-top="16">Alex Chen</span>
+            <span font-size="14" color="#888888" margin-top="6">React Native Developer</span>
+        </div>
+    </div>
+}
