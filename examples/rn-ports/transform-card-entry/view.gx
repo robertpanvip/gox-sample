@@ -1,0 +1,38 @@
+// 投资卡片入场动画 —— 移植自 cavos-labs/cavos-mobile 的
+// app/Investments.js:312-322 mainCard：
+//   transform: [
+//     { translateY: slideAnim },  // Animated.Value 30 → 0
+//     { scale: scaleAnim },       // Animated.Value 0.95 → 1
+//   ]
+// 页面加载时主投资卡片从下方 30px、缩放 0.95 滑入放大到最终位置。
+// GX 三端此前只解析 transform 的 translate/scale 分量却在绘制端丢弃，
+// 卡片不会位移/缩放。本样本用横向渐变 + 圆角 + 白边的卡片让仿射变换可见：
+//   - 静止基准：scale(1)  translateY(0)   —— 卡片在预期位置、满尺寸；
+//   - 入场起点：scale(.95) translateY(30) —— 卡片下移 30px 且略缩；
+//   - 夸张对照：scale(.6)  translateY(14) —— 缩放/平移效果放大便于核验。
+// transform 直接落在卡片叶节点自身（与 RN Animated.View 一致）。
+package main
+
+import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+
+// EntryCard 投资卡片：单节点 + 不对称横向渐变，transform 作用于自身。
+pub func EntryCard(props gxscene.Props) *gxscene.Instance {
+    tf := gxscene.get[string](props, "transform")
+    t := tf()
+    return <div width="180" height="90"
+        bg="linear-gradient(90deg, #16a34a 0%, #7c3aed 100%)"
+        border-radius="14" border-width="2" border-color="#ffffff"
+        transform={t}/>
+}
+
+// Build_transform_card_entry_view 三行对照，验证 translateY/scale 真实绘制生效。
+pub func Build_transform_card_entry_view(handler gxscene.Handler) *gxscene.Instance {
+    return <div flex="1" bg="#0f172a" align-items="flex-start" padding-left="40" padding-top="24">
+        <span font-size="14" color="#e2e8f0" margin-bottom="8">静止基准（scale=1, translateY=0）</span>
+        <EntryCard transform="translateY(0px) scale(1)" handler={handler}/>
+        <span font-size="14" color="#94a3b8" margin-top="56" margin-bottom="8">入场起点（scale=0.95, translateY=30）</span>
+        <EntryCard transform="translateY(30px) scale(0.95)" handler={handler}/>
+        <span font-size="14" color="#94a3b8" margin-top="56" margin-bottom="8">夸张对照（scale=0.6, translateY=14）</span>
+        <EntryCard transform="translateY(14px) scale(0.6)" handler={handler}/>
+    </div>
+}
