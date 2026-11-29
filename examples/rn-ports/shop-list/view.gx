@@ -1,0 +1,44 @@
+// 商品列表界面 —— 移植自 EleTeam/Shop-React-Native 的 FoodsList.js（真实开源电商 app，9430 行 / 20+ 页面）。
+// 核心样式（对齐 RN StyleSheet.foodsCell）：
+//   foodsCell: { flexDirection:'row', padding, borderBottomColor:'#ccc', borderBottomWidth:0.5 }
+// 每行底部 0.5px 浅灰分隔线是列表类 app 的高频写法。GX 三端原先只认统一 border，
+// 忽略 borderBottomWidth/Color → 桌面端列表行之间无分隔线（三端不一致）。
+package main
+
+import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+
+// FoodRow 单个商品行：对齐 RN renderRow 的 foodsCell（图 + 标题/热量 + 底部分隔线）。
+pub func FoodRow(props gxscene.Props) *gxscene.Instance {
+    name := gxscene.get[string](props, "name")
+    calory := gxscene.get[string](props, "calory")
+    n := name()
+    c := calory()
+
+    return <div width="340"
+        height="64"
+        flex-direction="row"
+        padding-left="15"
+        padding-right="15"
+        padding-top="10"
+        align-items="center"
+        justify-content="space-between"
+        border-bottom-width="0.5"
+        border-bottom-color="#cccccc"
+        bg="#ffffff">
+        <div width="40" height="40" border-radius="6" bg="#e8f0fe" margin-right="12"/>
+        <div flex="1">
+            <span font-size="16" color="#333333">{n}</span>
+            <span font-size="12" color="#999999" margin-top="4">{c}</span>
+        </div>
+    </div>
+}
+
+// Build_shop_list_view 商品列表页：4 行商品，每行带底部分隔线。
+pub func Build_shop_list_view(handler gxscene.Handler) *gxscene.Instance {
+    return <div flex="1" bg="#f5f5f5" align-items="center" padding-top="20">
+        <FoodRow name="苹果" calory="52 千卡/100克" handler={handler}/>
+        <FoodRow name="香蕉" calory="89 千卡/100克" handler={handler}/>
+        <FoodRow name="鸡胸肉" calory="165 千卡/100克" handler={handler}/>
+        <FoodRow name="西兰花" calory="34 千卡/100克" handler={handler}/>
+    </div>
+}

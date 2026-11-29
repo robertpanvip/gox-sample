@@ -20,6 +20,7 @@ use (
 	./examples/rn-ports/tictactoe
 	./examples/rn-ports/todo
 	./examples/rn-ports/profile
+	./examples/rn-ports/shop-list
 	./cmd/gox-tui
 	./cmd/gox-idea
 	./cmd/gox-term
