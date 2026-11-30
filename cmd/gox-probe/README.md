@@ -258,6 +258,21 @@ signal、行不重建，若 tone 传的是 `projectRowFg(n)` 的静态求值结�
 
 加上此前几轮修复的 `projectRowText`/`sampleRowFg`(gox-idea)/`menuTrigger`/`tabItem`/`statusBar`/`breadcrumb`/`terminal`/`notifText`，这类问题已全量扫过一遍。测试均用真实 gxapp 接线（`BindStructural` + `BindLeafEffects`），4 处全部做了缺陷注入验证（改回静态即变红，非永远绿）。安全项（主题 token、基于静态 label 的 `projectIconTone`、style getter 内的布局/内存尺寸）已逐一判定并记录，未盲改。
 
+## 虚拟滚动的"滚出空白"缺陷：内容/视口收缩未夹紧
+
+编辑器 `EditorState.scrollTop` 夹紧到 `[0, maxScroll]`，`maxScroll = lineCount × 22 - viewH`。
+发现两处只在写入 scrollTop 时夹紧、却在 `maxScroll` 缩小后不重夹的路径，导致 scrollTop
+越过新内容底部 → 代码区滚出大片空白、行号消失（用户观感"滚动有问题"）：
+
+| 触发 | 根因 | 修复 | 守护测试 |
+|---|---|---|---|
+| IDE 拖动终端分隔条，编辑器视口**变高** | `SetViewportHeight` 只改 viewH，不重夹 scrollTop（实测残留 1752 > 新上界 1322，空白 430px） | 改完 viewH 后调 `SetScrollTop` 重夹 | `TestScrollTopClampWhenViewportGrows` |
+| 长文档滚到底后**逐行删**大量行 | `applyRopeDelta`/`setSourceFromRope` 更新 lineCount 后不重夹（100→10 行，scrollTop 残留 1752，应 0） | 两处 lineCount 更新后调 `clampScrollToContent()` | `TestScrollTopClampWhenLinesDeleted` |
+
+`SetText`（整篇替换）本就显式归零，不受影响。`clampScrollToContent` 只在越界时写信号，
+正常编辑每次仅做镜像比较，无额外重绘成本。两个测试均用真实接线、做了缺陷注入验证
+（禁用夹紧即变红）。回归脚本新增 `core-scroll` 套件纳入这两个用例。
+
 ## 已知差异（诚实记录，不掩盖）
 
 - **折行口径**：Rust `wrap_text` 与 Skia 测量在极窄盒（如 10px 字号的菜单项 18px 宽）上的折行判定略有差异（GPU 把 "File" 折成两行），文字仍可见，属跨后端测量精度边界，不影响可读性。
