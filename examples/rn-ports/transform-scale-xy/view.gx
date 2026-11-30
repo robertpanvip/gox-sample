@@ -1,0 +1,38 @@
+// 卡片非等比缩放 —— 移植自 RN transform:[{scaleX:x},{scaleY:y}] 的常见写法
+// （卡片压扁/拉伸动画、水平镜像 scaleX:-1，常见于 Shop-React-Native /
+// cavos-mobile 的活动卡片与图表条）。
+// GX 三端此前只解析等比 scale()，scaleX/scaleY 被完全忽略（sx=sy=1），
+// Web 靠 CSS 透传天然支持，Skia/Rust 绘制端则丢弃非等比缩放。
+// 本样本用横向渐变 + 白边卡片让非等比缩放可见：
+//   - 静止基准：无 transform       —— 卡片 180x90 满尺寸；
+//   - 横向拉伸：scaleX(1.6)         —— 宽 180→288，高不变；
+//   - 纵向压扁：scaleY(0.4)         —— 高 90→36，宽不变；
+//   - 双向+镜像：scaleX(-1.2) scaleY(0.7) —— 水平翻转并压扁。
+// transform 直接落在卡片叶节点自身（与 RN Animated.View 一致）。
+package main
+
+import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+
+// SquashCard 卡片：单节点 + 不对称横向渐变，非等比 transform 作用于自身。
+pub func SquashCard(props gxscene.Props) *gxscene.Instance {
+    tf := gxscene.get[string](props, "transform")
+    t := tf()
+    return <div width="180" height="90"
+        bg="linear-gradient(90deg, #f43f5e 0%, #7c3aed 100%)"
+        border-radius="14" border-width="2" border-color="#ffffff"
+        transform={t}/>
+}
+
+// Build_transform_scale_xy_view 四行对照，验证 scaleX/scaleY 真实绘制生效。
+pub func Build_transform_scale_xy_view(handler gxscene.Handler) *gxscene.Instance {
+    return <div flex="1" bg="#0f172a" align-items="flex-start" padding-left="40" padding-top="24">
+        <span font-size="14" color="#e2e8f0" margin-bottom="8">静止基准（无 transform）</span>
+        <SquashCard transform="scaleX(1) scaleY(1)" handler={handler}/>
+        <span font-size="14" color="#94a3b8" margin-top="56" margin-bottom="8">横向拉伸（scaleX=1.6）</span>
+        <SquashCard transform="scaleX(1.6)" handler={handler}/>
+        <span font-size="14" color="#94a3b8" margin-top="56" margin-bottom="8">纵向压扁（scaleY=0.4）</span>
+        <SquashCard transform="scaleY(0.4)" handler={handler}/>
+        <span font-size="14" color="#94a3b8" margin-top="56" margin-bottom="8">双向+镜像（scaleX=-1.2, scaleY=0.7）</span>
+        <SquashCard transform="scaleX(-1.2) scaleY(0.7)" handler={handler}/>
+    </div>
+}
