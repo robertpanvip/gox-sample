@@ -110,8 +110,14 @@ go run ./cmd/gox-idea -offscreen -gpu -out ./_offscreen
 - `TestIdeaInteractionOpenFileTab`：点左侧项目树的 `02_counter.gx` → 顶部标签栏必须精确出现
   `02 Counter.gx`，且原 `01 Hello GX.gx` 标签不受影响；
 - `TestIdeaInteractionOpenFileTabDeterministic`：连续点两个文件，终态节点树可重复。
-  Golden 忽略 `gx-anchor-id`（运行时计数器）与 `color`（标签激活态属交互状态而非渲染内容），
-  kind/text/rect/其余 props 严格比对。
+  Golden 只忽略 `gx-anchor-id`（运行时 popover 计数器），`color` 等其余 props 严格比对。
+- `TestIdeaInteractionScrollSwitchScroll`：**代码区滚动 → 点左边项目树切换文件 → 再次滚动**的
+  严格回归（用户报的易错序列）。三跳都同时断言内部受控值 `DebugScrollTop()` 与视觉行号
+  (`AssertTextAt` 锁定 gutter 区)：滚动后 scrollTop>0 且行号离开 1；切换后必须归零且行号回 1
+  （目标预置为长文档，避免 `maxScroll=0` 夹紧掩盖缺陷）；再滚动重新生效。能自动抓住
+  「打开文件沿用旧滚动位置」「切换后视图没回顶部」这类缺陷。
+  有效性经缺陷注入验证：移除 `SetText/Home` 归零且禁用光标跟随回滚后，该断言确实变红
+  （说明归零由「显式归零 + 光标跟随 effect」两道保险共同保证）。
 
 跨两个 app 的交互断言都遵循同一原则：**只验因果与内容，不被无关 UI 状态误伤，
 但也不把真实缺陷当"无关状态"忽略掉**。下面就是一个反例——严格断言抓出的真实 bug：

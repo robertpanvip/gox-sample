@@ -7,10 +7,13 @@ package main
 // 且既有标签不受影响。用位置化文本断言 (probe.AssertTextAt) 锁定区域。
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	skia "github.com/robertpanvip/gox-backend-skia"
 	"github.com/robertpanvip/gox-core/runtime/probe"
+	"github.com/robertpanvip/gox-idea/ui"
 )
 
 // 真实 IDE 布局锚点（1400×860，CSS 像素左上角原点）。
@@ -125,4 +128,107 @@ func TestIdeaInteractionOpenFileTabDeterministic(t *testing.T) {
 		t.Errorf("同一交互序列两次节点树应一致: mismatch=%d ratio=%.4f entries=%v",
 			d.Mismatch, d.Ratio, d.Entries)
 	}
+}
+
+// 代码区滚动交互的锚点与工具。
+const (
+	gutterTopX, gutterTopY = 333.0, 115.0 // 第一个行号 "1" @ (312,104,42,22) 的中心
+)
+
+// scrollTopValue 读取真实编辑器内部滚动偏移（DebugScrollTop 直接读受控值，
+// 避免用行号反推被光标跟随干扰）。
+func scrollTopValue() float64 { return ui.DebugScrollTop() }
+
+// assertGutterTop 断言代码区顶部行号区域的文本精确等于 want。
+// 这是"滚动后视图确实移动了"的视觉判据，与内部 scrollTop 数值互为印证。
+func assertGutterTop(t *testing.T, s *probe.Snapshot, want string) {
+	t.Helper()
+	if r := probe.AssertTextAt(s, gutterTopX, gutterTopY, want); !r.OK {
+		t.Errorf("代码区顶部行号应为 %q: %s", want, r.Detail)
+	}
+}
+
+// longSourceGX 生成足够长的示例代码（行数远超视口，确保可滚）。
+func longSourceGX(n int) string {
+	var b strings.Builder
+	b.WriteString("package main\n\n")
+	for i := 0; i < n; i++ {
+		fmt.Fprintf(&b, "// sample line %03d with sig v%d = %d\n", i, i, i)
+	}
+	b.WriteString("func view() *gxscene.Instance { return nil }\n")
+	return b.String()
+}
+
+// TestIdeaInteractionScrollSwitchScroll 固化用户报的交互序列：
+//   代码区滚动 → 点左边项目树切换文件 → 再次滚动
+// 严格断言每一跳的内部状态与视觉行号一致：
+//   1. 长文档滚动后 scrollTop>0 且顶部行号离开 1；
+//   2. 点项目树文件切换后（确认 active 真变了）scrollTop 归零且顶部行号回 1；
+//   3. 切到长文档后再次滚动 scrollTop>0 且行号离开 1。
+// 这能自动抓住"打开文件沿用旧滚动位置""切换后视图没回到顶部"这类真实缺陷
+// （同类 bug 曾在 gox-tui 修复：全局滚动状态在 openFile 时不重置）。
+func TestIdeaInteractionScrollSwitchScroll(t *testing.T) {
+	p := ideSession(t)
+	defer p.Close()
+
+	// 首个标签塞入长文档，确保可滚动。
+	ui.EditorSetText(longSourceGX(200))
+	ui.EditorSetCursor(0, 0)
+	if err := p.Apply(probe.Action{Kind: "wait_idle"}); err != nil {
+		t.Fatal(err)
+	}
+	// 预置切换目标 02 也是长文档：这样 maxScroll>0，若"切换归零"失效，
+	// 旧 scrollTop 会真实残留（短文档会被 maxScroll=0 夹紧掩盖缺陷）。
+	ui.OpenTab("02 Counter.gx", "", longSourceGX(180))
+	ui.SwitchTab("01 Hello GX.gx")
+	if err := p.Apply(probe.Action{Kind: "wait_idle"}); err != nil {
+		t.Fatal(err)
+	}
+	activeBefore := ui.ActiveTabName()
+
+	// --- 第一跳：滚动 ---
+	ui.EditorScrollLines(30)
+	if err := p.Apply(probe.Action{Kind: "wait_idle"}); err != nil {
+		t.Fatal(err)
+	}
+	if st := scrollTopValue(); st <= 0 {
+		t.Fatalf("第1跳：长文档滚动后 scrollTop 应 >0，实得 %.1f", st)
+	}
+	s1 := ideSnap(t, p)
+	if r := probe.AssertTextAt(s1, gutterTopX, gutterTopY, "1"); r.OK {
+		t.Errorf("第1跳：滚动后顶部行号不应仍为 1（视图未移动）")
+	}
+	t.Logf("第1跳: scrollTop=%.1f gutter顶层文本已离开 1", scrollTopValue())
+
+	// --- 第二跳：点左边项目树切换文件 ---
+	ideClick(t, p, file02X, file02Y)
+	activeAfter := ui.ActiveTabName()
+	if activeAfter == activeBefore {
+		t.Fatalf("第2跳前置失败：点击项目树未切换 tab（仍 %q）", activeAfter)
+	}
+	if st := scrollTopValue(); st != 0 {
+		t.Errorf("第2跳：切换到新文件后 scrollTop 应归零，实得 %.1f", st)
+	}
+	s2 := ideSnap(t, p)
+	assertGutterTop(t, s2, "1") // 新文件从顶部显示
+
+	// --- 第三跳：再滚动 ---
+	// 当前是新开的 02（短文档，滚不动），先塞成长文档再滚，验证滚动链路在切换后仍可用。
+	ui.EditorSetText(longSourceGX(180))
+	ui.EditorSetCursor(0, 0)
+	if err := p.Apply(probe.Action{Kind: "wait_idle"}); err != nil {
+		t.Fatal(err)
+	}
+	ui.EditorScrollLines(10)
+	if err := p.Apply(probe.Action{Kind: "wait_idle"}); err != nil {
+		t.Fatal(err)
+	}
+	if st := scrollTopValue(); st <= 0 {
+		t.Errorf("第3跳：切换后再次滚动应生效，scrollTop 实得 %.1f", st)
+	}
+	s3 := ideSnap(t, p)
+	if r := probe.AssertTextAt(s3, gutterTopX, gutterTopY, "1"); r.OK {
+		t.Errorf("第3跳：滚动后顶部行号不应仍为 1（视图未移动）")
+	}
+	t.Logf("第3跳: scrollTop=%.1f", scrollTopValue())
 }
