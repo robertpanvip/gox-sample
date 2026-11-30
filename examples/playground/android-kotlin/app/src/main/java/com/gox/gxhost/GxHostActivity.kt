@@ -59,21 +59,35 @@ class GxHostActivity : Activity() {
                 FrameLayout.LayoutParams.MATCH_PARENT,
             ))
         }
-        // 黑屏自证覆盖层：系统 TextView 绘制，不依赖 V2。默认隐藏，点屏幕切换显示；
-        // 帧链路状态 + 渲染诊断直接可见，用户截图即可定位，无需数据线/logcat。
+        // 黑屏自证覆盖层：系统 TextView 绘制，不依赖 V2。默认隐藏。
+        // 用独立系统 Button 切换——绝不能挂在 surface 的 click 上：GxSurfaceView
+        // 重写 onTouchEvent 且返回 true（不调 super），performClick 永不触发，
+        // 依赖 surface.setOnClickListener 的切换是死代码；而且浮层若 isClickable
+        // 会吃掉它覆盖区域的触摸，导致 GX 自绘按钮"点了没反应"。
         diagView = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.argb(160, 0, 0, 0))
             setPadding(12, 12, 12, 12)
             visibility = View.GONE
-            // 点浮层自身也能切换（否则浮层区域会吃掉触摸，点不到底层 surface）。
-            isClickable = true
-            setOnClickListener { toggleDiag() }
+            // 不拦截触摸：浮层覆盖区下的按钮仍可点，避免"诊断浮层挡住交互"。
+            isClickable = false
         }
         root.addView(diagView, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
+        ))
+        // 角标按钮：点它切换诊断浮层，独占系统 View，不干扰 surface 触摸链路。
+        val diagToggle = android.widget.Button(this).apply {
+            text = "诊断"
+            textSize = 11f
+            alpha = 0.55f
+            setOnClickListener { toggleDiag() }
+        }
+        root.addView(diagToggle, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            android.view.Gravity.TOP or android.view.Gravity.END,
         ))
         setContentView(root)
         stage("setContentView done")
@@ -81,8 +95,9 @@ class GxHostActivity : Activity() {
         // 系统 IME 弹出时调整布局，避免遮挡编辑区。
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
-        // 单击切换诊断覆盖层（默认隐藏，点一次显示、再点隐藏）；长按切 GX 自绘键盘。
-        surface.setOnClickListener { toggleDiag() }
+        // 诊断浮层切换已改由角落「诊断」系统按钮承担（见上）。
+        // 长按切 GX 自绘键盘（注意：onTouchEvent 未调 super，performLongClick 可能不触发，
+        // 故 IME 切换的真正入口仍在 GX 应用内，此处仅保留兼容）。
         surface.setOnLongClickListener {
             val enabled = !imeEnabled
             setImeEnabled(enabled)
@@ -99,7 +114,7 @@ class GxHostActivity : Activity() {
         super.onDestroy()
     }
 
-    /** 切换诊断浮层显示（点屏幕或点浮层自身均可触发）。 */
+    /** 切换诊断浮层显示（由右上角独立「诊断」系统按钮触发，不干扰 surface 触摸）。 */
     private fun toggleDiag() {
         diagVisible = !diagVisible
         diagView.visibility = if (diagVisible) View.VISIBLE else View.GONE
