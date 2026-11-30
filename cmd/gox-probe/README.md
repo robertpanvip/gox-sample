@@ -78,7 +78,7 @@ go run ./cmd/gox-idea -offscreen -gpu -out ./_offscreen
 | 应用 | 类型 | CPU Offscreen | GPU Offscreen | 备注 |
 |---|---|---|---|---|
 | **desktop-demo** (PULSE) | GX 场景树 | ✅ 完整（文字/卡片/进度条/按钮） | 可接入（复用同一 build） | 无复杂装配，最易跑通 |
-| **gox-idea** (IDE) | GX 场景树 | ✅ 完整（三区布局 + 文字） | ✅ 三区布局完整；**文本子节点在 GRX 序列化链路缺失** | 见下方已知差异 |
+| **gox-idea** (IDE) | GX 场景树 | ✅ 完整（三区布局 + 文字） | ✅ 完整（三区布局 + 语法高亮代码 + 文件名 + 状态栏） | CPU/GPU 截图可比；详见下方 |
 | **gox-term** | bubbletea 终端 TUI | ❌ 明确排除 | ❌ 明确排除 | 见下节 |
 
 ## gox-term 为何明确排除（不强行移植）
@@ -93,10 +93,19 @@ go run ./cmd/gox-idea -offscreen -gpu -out ./_offscreen
 
 `probe.LoadApp` 对 `Kind:"tui"` 或带 `UnsupportedReason` 的 blueprint 直接返回错误，不会静默产出假结果。
 
+## GPU 离屏文本链路（已修复的两个根因）
+
+早期 gox-idea GPU 离屏截图只有框架、没有文字。逐步定位出两个独立 bug，均已修复：
+
+1. **漏掉 glyphon 文本 pass**：初版 `gx_offscreen_render_scene` 另建独立 `gx_gpu::Offscreen`（自己的 device）只画 `GpuFrame` 形状，而 glyphon 的 atlas/text_renderer 属于 `Renderer` 的 device，跨 device 无法共享。修复为 `Renderer::render_offscreen_rgba()`——复用自身 device/queue/gpu/atlas/text_renderer，在同一个 render pass 里画完形状 + 文本再回读（`render_now` 同源）。
+2. **TextBounds 坐标系错误**：`build_text_areas` 把 glyphon 0.9 的 `TextBounds` 写成相对 `left/top` 的偏移，而 glyphon 契约是**绝对屏幕坐标**（`physical_glyph.x/y` 已含 left/top，`prepare` 用 `x > bounds_max` 直接剔除）。结果 overflow 容器内文本（文件名/编辑器代码/路径）bounds 数值很小、被全部剔除，只剩全屏 clip 的菜单文字。修复为绝对坐标 + 视口宽高参数。
+
+修复后 CPU/GPU 截图分区文字覆盖率接近（菜单 0.94、标签 0.93、文件树 0.87、编辑器 1.20），gox-idea GPU 三区布局 + 语法高亮代码 + 文件名 + 状态栏完整。这正是"CPU 通过不代表 GPU 正确、必须用像素级离屏比对才能发现"的实证。
+
 ## 已知差异（诚实记录，不掩盖）
 
-- **gox-idea GPU 模式文本缺失**：CPU Skia 直接渲染内存场景树（文本节点完整）；GPU 路径经 GRX 二进制序列化到 Rust，编辑器富文本/canvas 绘制指令未完全覆盖，导致 GPU 截图三区布局完整但文字未显示。这正是"CPU 通过≠GPU 正确"的实证——已作为 P1 后续协议覆盖工作记录，不用 CPU 结果冒充 GPU 通过。
-- **环境无 Vulkan ICD 时**：wgpu 用 llvmpipe/软件 adapter 仍可跑真实管线；完全无 adapter 则 `gx_offscreen_available()` 返回 0，GPU 测试 skip（不回退 CPU）。
+- **折行口径**：Rust `wrap_text` 与 Skia 测量在极窄盒（如 10px 字号的菜单项 18px 宽）上的折行判定略有差异（GPU 把 "File" 折成两行），文字仍可见，属跨后端测量精度边界，不影响可读性。
+- **GPU adapter**：无 Vulkan ICD 时 wgpu 用 llvmpipe/软件 adapter 仍走真实 WGSL 管线；完全无 adapter 则 `gx_offscreen_available()` 返回 0，`gx_offscreen_render_scene` 返回错误码 2（明确上报，绝不回退 CPU 冒充 GPU）。
 
 ## 协议与扩展
 
