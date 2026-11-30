@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	skia "github.com/robertpanvip/gox-backend-skia"
 	"github.com/robertpanvip/gox-core/runtime/probe"
 	"github.com/robertpanvip/gox-idea/ui"
 )
@@ -26,15 +25,15 @@ import (
 
 // pageStructure 是一屏的关键可视结构，全部来自 probe 快照（即页面真正画出来的东西）。
 type pageStructure struct {
-	Gutter    []string // 代码区 gutter 行号（自上而下）
-	Status    string   // 底部状态栏 "Ln x, Col y | N lines"
+	Gutter     []string // 代码区 gutter 行号（自上而下）
+	Status     string   // 底部状态栏 "Ln x, Col y | N lines"
 	Breadcrumb string   // 面包屑 "gox-idea › 基础 › xxx.gx"
-	Tabs      []string // 顶部打开的文件标签
-	ScrollTop float64  // 编辑器受控滚动偏移（内部状态，与 Gutter 互为印证）
+	Tabs       []string // 顶部打开的文件标签
+	ScrollTop  float64  // 编辑器受控滚动偏移（内部状态，与 Gutter 互为印证）
 }
 
 // readPage 从 probe 快照提取页面结构。所有文本来自真实渲染树。
-func readPage(t *testing.T, p *skia.ProbeDriver) pageStructure {
+func readPage(t *testing.T, p probe.AppDriver) pageStructure {
 	t.Helper()
 	snap, err := p.Snapshot(probe.SnapshotOpts{WithTree: true})
 	if err != nil {
@@ -164,7 +163,7 @@ func scenarioLongSource() string {
 }
 
 // idle 提交当前 signal 变化为一帧（等价于桌面 bridge 的 FlushInteractive）。
-func scenarioIdle(t *testing.T, p *skia.ProbeDriver) {
+func scenarioIdle(t *testing.T, p probe.AppDriver) {
 	t.Helper()
 	if err := p.Apply(probe.Action{Kind: "wait_idle"}); err != nil {
 		t.Fatal(err)
@@ -177,9 +176,9 @@ const initialHelloSource = "package main\n\nimport (\n    gxscene \"github.com/r
 // scenarioReset 把真实 IDE 恢复到确定的初始态。
 // 因为 tabSources 是包级全局、测试间会残留（前序测试可能把长文档存进 01），
 // initIdeaFixture 的 LoadSample(0) 不足以清除污染，这里显式覆盖当前文档内容。
-func scenarioReset(t *testing.T, p *skia.ProbeDriver) {
+func scenarioReset(t *testing.T, p probe.AppDriver) {
 	t.Helper()
-	ui.LoadSample(0)                    // SampleIndex=0、active=01、面包屑 01_hello.gx
+	ui.LoadSample(0)                     // SampleIndex=0、active=01、面包屑 01_hello.gx
 	ui.EditorSetText(initialHelloSource) // 显式恢复 01 为固定 11 行，不受残留污染
 	ui.EditorSetCursor(0, 0)
 	scenarioIdle(t, p)
@@ -187,13 +186,13 @@ func scenarioReset(t *testing.T, p *skia.ProbeDriver) {
 
 // TestScenarioCodeScroll 是一条完整操作流，逐步断言页面结构。
 //
-//   步骤1 打开 IDE（初始 11 行示例）
-//   步骤2 把当前文件替换为 124 行长文档
-//   步骤3 代码区下滚 10 行
-//   步骤4 代码区再下滚 40 行（累计 1100px）
-//   步骤5 在滚动状态下点左侧项目树切到另一个长文档 → 必须从新文件顶部显示
-//   步骤6 在新文件里再次下滚
-//   步骤7 滚回顶部
+//	步骤1 打开 IDE（初始 11 行示例）
+//	步骤2 把当前文件替换为 124 行长文档
+//	步骤3 代码区下滚 10 行
+//	步骤4 代码区再下滚 40 行（累计 1100px）
+//	步骤5 在滚动状态下点左侧项目树切到另一个长文档 → 必须从新文件顶部显示
+//	步骤6 在新文件里再次下滚
+//	步骤7 滚回顶部
 //
 // 每一步都写清「这之后页面应该长什么样」，滚动步骤用精确 gutter 行号序列锁定。
 // 步骤5 是用户报的核心场景，目标特意用长文档避免短文档 maxScroll=0 夹紧掩盖缺陷。
@@ -221,7 +220,7 @@ func TestScenarioCodeScroll(t *testing.T) {
 	// 用 SwitchTab+EditorSetText 显式覆盖，不依赖 OpenTab 更新已存在的 tab
 	// （02 可能被前序测试开过，OpenTab 会走 SwitchTab 分支而不更新 source）。
 	ui.OpenTab("02 Counter.gx", "", scenarioLongSource()) // 确保 02 标签存在并激活
-	ui.EditorSetText(scenarioLongSource())                 // 显式写 124 行，不受残留污染
+	ui.EditorSetText(scenarioLongSource())                // 显式写 124 行，不受残留污染
 	ui.SwitchTab("01 Hello GX.gx")
 	scenarioIdle(t, p)
 
@@ -233,8 +232,8 @@ func TestScenarioCodeScroll(t *testing.T) {
 	assertPage(t, pg2, check{
 		name:       "步骤2 设为长文档",
 		gutterFrom: 1, gutterTo: 22,
-		status:     "Ln 1, Col 1  |  124 lines",
-		scrollMin:  0, scrollMax: 0,
+		status:    "Ln 1, Col 1  |  124 lines",
+		scrollMin: 0, scrollMax: 0,
 		tabs: []string{"01 Hello GX.gx"},
 	})
 
@@ -275,7 +274,7 @@ func TestScenarioCodeScroll(t *testing.T) {
 		status:     "Ln 1, Col 1  |  124 lines",
 		breadcrumb: "gox-idea  ›  基础  ›  02_counter.gx",
 		scrollMin:  0, scrollMax: 0, // 关键：切换后 scrollTop 必须归零
-		tabs:       []string{"01 Hello GX.gx", "02 Counter.gx"},
+		tabs: []string{"01 Hello GX.gx", "02 Counter.gx"},
 	})
 
 	// 步骤6：在新文件里再次下滚 —— 验证切换后滚动链路仍正确。

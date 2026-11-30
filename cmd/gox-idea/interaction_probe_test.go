@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	skia "github.com/robertpanvip/gox-backend-skia"
+	rb "github.com/robertpanvip/gox-backend-rust"
 	"github.com/robertpanvip/gox-core/runtime/probe"
 	"github.com/robertpanvip/gox-idea/ui"
 )
@@ -29,19 +29,19 @@ const (
 )
 
 // ideSession 装载真实 IDE app。
-func ideSession(t *testing.T) *skia.ProbeDriver {
+func ideSession(t *testing.T) probe.AppDriver {
 	t.Helper()
 	// 每次会话都重新初始化全局 UI 状态，避免 signal 在会话间残留导致选中态漂移。
 	initIdeaFixture()
-	p := skia.NewProbeDriver()
-	if err := p.LoadApp(ideaBlueprint(), ideaCPUConfig()); err != nil {
+	p := rb.NewGPUProbeDriver()
+	if err := p.LoadApp(ideaBlueprint(), ideaGPUConfig()); err != nil {
 		p.Close()
-		t.Fatalf("LoadApp: %v", err)
+		t.Fatalf("LoadApp(GPU): %v", err)
 	}
 	return p
 }
 
-func ideClick(t *testing.T, p *skia.ProbeDriver, x, y float64) {
+func ideClick(t *testing.T, p probe.AppDriver, x, y float64) {
 	t.Helper()
 	if err := p.Apply(probe.Action{Kind: "click", X: x, Y: y}); err != nil {
 		t.Fatalf("click(%.0f,%.0f): %v", x, y, err)
@@ -51,7 +51,7 @@ func ideClick(t *testing.T, p *skia.ProbeDriver, x, y float64) {
 	}
 }
 
-func ideSnap(t *testing.T, p *skia.ProbeDriver) *probe.Snapshot {
+func ideSnap(t *testing.T, p probe.AppDriver) *probe.Snapshot {
 	t.Helper()
 	s, err := p.Snapshot(probe.SnapshotOpts{WithTree: true})
 	if err != nil {
@@ -160,11 +160,14 @@ func longSourceGX(n int) string {
 }
 
 // TestIdeaInteractionScrollSwitchScroll 固化用户报的交互序列：
-//   代码区滚动 → 点左边项目树切换文件 → 再次滚动
+//
+//	代码区滚动 → 点左边项目树切换文件 → 再次滚动
+//
 // 严格断言每一跳的内部状态与视觉行号一致：
-//   1. 长文档滚动后 scrollTop>0 且顶部行号离开 1；
-//   2. 点项目树文件切换后（确认 active 真变了）scrollTop 归零且顶部行号回 1；
-//   3. 切到长文档后再次滚动 scrollTop>0 且行号离开 1。
+//  1. 长文档滚动后 scrollTop>0 且顶部行号离开 1；
+//  2. 点项目树文件切换后（确认 active 真变了）scrollTop 归零且顶部行号回 1；
+//  3. 切到长文档后再次滚动 scrollTop>0 且行号离开 1。
+//
 // 这能自动抓住"打开文件沿用旧滚动位置""切换后视图没回到顶部"这类真实缺陷
 // （同类 bug 曾在 gox-tui 修复：全局滚动状态在 openFile 时不重置）。
 func TestIdeaInteractionScrollSwitchScroll(t *testing.T) {

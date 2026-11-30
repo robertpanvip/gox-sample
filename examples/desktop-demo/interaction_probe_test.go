@@ -15,28 +15,28 @@ import (
 	"path/filepath"
 	"testing"
 
-	skia "github.com/robertpanvip/gox-backend-skia"
+	rb "github.com/robertpanvip/gox-backend-rust"
 	"github.com/robertpanvip/gox-core/runtime/probe"
 )
 
 // PULSE 控件与数值区域的屏幕锚点（来自真实布局，CSS 像素左上角原点）。
 const (
-	boostX, boostY     = 68.0, 493.0 // + BOOST 按钮中心
-	resetX, resetY     = 155.0, 493.0 // - RESET 按钮中心
-	clearX, clearY     = 232.0, 493.0 // CLEAR 按钮中心
-	requestsX, reqY    = 100.0, 170.0 // REQUESTS 值区域
-	throughputX, thrY  = 310.0, 170.0 // THROUGHPUT 值区域
-	uptimeX, upY       = 520.0, 170.0 // UPTIME 值区域（无关区，应恒为 99.98%）
-	loadX, loadY       = 100.0, 274.0 // SYSTEM LOAD 值区域
-	inputX, inputY     = 70.0, 380.0  // 输入框值区域
-	greetingX, greetY  = 100.0, 420.0 // 问候语动态值区域
+	boostX, boostY    = 68.0, 493.0  // + BOOST 按钮中心
+	resetX, resetY    = 155.0, 493.0 // - RESET 按钮中心
+	clearX, clearY    = 232.0, 493.0 // CLEAR 按钮中心
+	requestsX, reqY   = 100.0, 170.0 // REQUESTS 值区域
+	throughputX, thrY = 310.0, 170.0 // THROUGHPUT 值区域
+	uptimeX, upY      = 520.0, 170.0 // UPTIME 值区域（无关区，应恒为 99.98%）
+	loadX, loadY      = 100.0, 274.0 // SYSTEM LOAD 值区域
+	inputX, inputY    = 70.0, 380.0  // 输入框值区域
+	greetingX, greetY = 100.0, 420.0 // 问候语动态值区域
 )
 
 // regionCheck 是一条位置化因果断言：某坐标区域应显示期望文本。
 type regionCheck struct {
-	name   string
-	x, y   float64
-	want   string
+	name string
+	x, y float64
+	want string
 }
 
 // assertRegions 对一组位置断言汇总失败，一次性报告所有不符区域。
@@ -50,10 +50,10 @@ func assertRegions(t *testing.T, snap *probe.Snapshot, checks ...regionCheck) {
 }
 
 // pulseSession 装载真实 PULSE app，返回可交互的 driver。
-func pulseSession(t *testing.T) *skia.ProbeDriver {
+func pulseSession(t *testing.T) probe.AppDriver {
 	t.Helper()
-	p := skia.NewProbeDriver()
-	if err := p.LoadApp(pulseBlueprint(), pulseCPUConfig()); err != nil {
+	p := rb.NewGPUProbeDriver()
+	if err := p.LoadApp(pulseBlueprint(), pulseGPUConfig()); err != nil {
 		p.Close()
 		t.Fatalf("LoadApp: %v", err)
 	}

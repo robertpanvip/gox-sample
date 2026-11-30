@@ -9,17 +9,16 @@ package main
 //   - 全挤在 0,0 / 尺寸为 0 的布局崩溃（布局合理性断言）
 //   - 非确定性（固定时钟下两次独立渲染的像素 Golden Diff）
 //
-// CPU 与 GPU 分别断言，严格按各自 Capabilities 区分：GPU 当前 Snapshot
-// 不填 rect/trace，故 GPU 只断言文本与截图，不冒充 CPU 的观测面。
-// 所有测试复用真实 ui.Playground() build + initUIForOffscreen，走
-// gxapp.OpenWith → app.Render 完整生命周期，与桌面运行时同源。
+// 全量单轨到 GPU 离屏（llvmpipe 软件模拟）：GPU driver 已从渲染管线导出
+// 全节点 rect / Trace text 计数 / Resources，与 CPU 观测面同口径，不再维护
+// Skia 光栅。所有测试复用真实 ui.Playground() build + initUIForOffscreen，
+// 走 gxapp.OpenWith → app.Render 完整生命周期，与桌面运行时同源。
 
 import (
 	"path/filepath"
 	"strings"
 	"testing"
 
-	skia "github.com/robertpanvip/gox-backend-skia"
 	rb "github.com/robertpanvip/gox-backend-rust"
 	"github.com/robertpanvip/gox-core/runtime/probe"
 	"github.com/robertpanvip/gox-idea/ui"
@@ -45,17 +44,11 @@ func ideaBlueprint() *probe.AppBlueprint {
 	}
 }
 
-func ideaCPUConfig() probe.OffscreenConfig {
+func ideaGPUConfig() probe.OffscreenConfig {
 	return probe.OffscreenConfig{
-		Mode: probe.RenderModeCPURaster, Width: ideaProbeW, Height: ideaProbeH, App: "gox-idea",
+		Mode: probe.RenderModeGPUOffscreen, Width: ideaProbeW, Height: ideaProbeH, App: "gox-idea",
 		Determinism: probe.DeterminismConfig{FixedClockUnixNano: ideaFixedNano, DPR: 1},
 	}
-}
-
-func ideaGPUConfig() probe.OffscreenConfig {
-	c := ideaCPUConfig()
-	c.Mode = probe.RenderModeGPUOffscreen
-	return c
 }
 
 // initIdeaFixture 做与桌面 main 相同的 UI 初始化，保证测的是真实 IDE 场景树。
@@ -80,27 +73,43 @@ func assertTextAnchors(t *testing.T, snap *probe.Snapshot) {
 	}
 }
 
-// TestIdeaOffscreenCPU_RealAppAssertions 是 CPU 离屏下对真实 app 的核心断言：
-// 文本锚点、布局合理性、Trace 文字绘制指令、资源状态、截图哈希。
-// 其中 Trace 文字断言能自动抓住「文字丢失」——正是 gox-idea GPU 曾出现的缺陷类别。
-func TestIdeaOffscreenCPU_RealAppAssertions(t *testing.T) {
+// loadIdeaGPU 装载真实 gox-idea 到 GPU 离屏；无 adapter 时 skip（不回退 CPU）。
+func loadIdeaGPU(t *testing.T) *rb.GPUProbeDriver {
+	t.Helper()
+	p := rb.NewGPUProbeDriver()
+	if err := p.LoadApp(ideaBlueprint(), ideaGPUConfig()); err != nil {
+		p.Close()
+		if strings.Contains(err.Error(), "无 GPU adapter") {
+			t.Skipf("本环境无 GPU adapter，GPU 用例跳过（不回退 CPU）: %v", err)
+		}
+		t.Fatalf("LoadApp(GPU 真实 gox-idea): %v", err)
+	}
+	return p
+}
+
+// TestIdeaOffscreen_RealAppAssertions 对真实 app 的核心断言：文本锚点、布局合理性、
+// Trace 文字绘制指令、资源状态、截图哈希。Trace 文字断言能自动抓住「文字丢失」。
+func TestIdeaOffscreen_RealAppAssertions(t *testing.T) {
 	initIdeaFixture()
-	p := skia.NewProbeDriver()
+	p := loadIdeaGPU(t)
 	defer p.Close()
 
 	cap := p.Capabilities()
 	if !cap.Offscreen || !cap.AppLoading || !cap.Readback || !cap.Layout {
-		t.Fatalf("Skia 后端能力声明不完整: %+v", cap)
+		t.Fatalf("GPU 后端能力声明不完整: %+v", cap)
+	}
+	if len(cap.RenderModes) == 0 {
+		t.Fatal("GPU 后端未声明任何 RenderMode")
 	}
 
-	if err := p.LoadApp(ideaBlueprint(), ideaCPUConfig()); err != nil {
-		t.Fatalf("LoadApp(真实 gox-idea): %v", err)
-	}
 	dir := t.TempDir()
-	pngPath := filepath.Join(dir, "idea-cpu.png")
+	pngPath := filepath.Join(dir, "idea.png")
 	snap, err := p.Snapshot(probe.SnapshotOpts{Screenshot: true, PNGPath: pngPath, WithTree: true})
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
+	}
+	if snap.Mode != probe.RenderModeGPUOffscreen {
+		t.Fatalf("快照模式错误: %q", snap.Mode)
 	}
 
 	// 1. 文本锚点（抓文字丢失）
@@ -113,23 +122,33 @@ func TestIdeaOffscreenCPU_RealAppAssertions(t *testing.T) {
 	if info, err := filepath.Abs(pngPath); err != nil || info == "" {
 		t.Fatalf("截图路径异常: %v", err)
 	}
+	if snap.Frames < 1 {
+		t.Errorf("未发生真实绘制: frames=%d", snap.Frames)
+	}
 
-	// 3. 布局合理性：足够多的节点有非零 rect，且根容器覆盖合理视口面积。
+	// 3. 布局合理性：足够多的节点有非零 rect，且带绝对坐标（GPU 导出观测面）。
 	flat := probe.FlattenTree(snap.Tree)
 	nonEmpty := 0
+	withXY := 0
 	for _, n := range flat {
 		if n.Rect != nil && n.Rect.W > 0 && n.Rect.H > 0 {
 			nonEmpty++
+			if n.Rect.X != 0 || n.Rect.Y != 0 {
+				withXY++
+			}
 		}
 	}
 	if nonEmpty < 50 {
 		t.Errorf("布局异常：仅 %d 个节点有非零 rect（疑似布局崩溃）", nonEmpty)
 	}
+	if withXY < 20 {
+		t.Errorf("GPU 布局盒绝对坐标观测面异常：仅 %d 个非零 rect 带 x/y", withXY)
+	}
 
-	// 4. Trace 绘制断言：CPU 必须真实绘制出 text/rich-text 指令。
+	// 4. Trace 绘制断言：GPU 必须真实绘制出 text 指令。
 	//    这是「文字丢失」缺陷的直接证据——树里有文本但 Trace 没画，也会被抓出。
 	if snap.Trace == nil || len(snap.Trace.Frames) == 0 {
-		t.Fatal("CPU Snapshot 应携带 Trace 观测面")
+		t.Fatal("Snapshot 应携带 Trace 观测面")
 	}
 	textOps := 0
 	for _, op := range snap.Trace.Frames[0].Ops {
@@ -140,9 +159,6 @@ func TestIdeaOffscreenCPU_RealAppAssertions(t *testing.T) {
 	if textOps < 10 {
 		t.Errorf("Trace 文字绘制指令仅 %d 条（疑似文字未真正绘制）", textOps)
 	}
-	if snap.Trace.Frames[0].OpCount < 50 {
-		t.Errorf("Trace 绘制指令总数仅 %d，疑似未走真实绘制链路", snap.Trace.Frames[0].OpCount)
-	}
 
 	// 5. 资源状态：真实绘制至少产生 1 帧。
 	if snap.Resources == nil || snap.Resources.FramesDrawn < 1 {
@@ -150,17 +166,16 @@ func TestIdeaOffscreenCPU_RealAppAssertions(t *testing.T) {
 	}
 }
 
-// TestIdeaOffscreenCPU_DeterministicGolden 验证固定时钟下：
-// 两次独立会话的节点树 Diff 一致、截图像素 Golden Diff 一致。
-// 这把「截图可重复」从脚本层的一句话，变成可失败的断言。
-func TestIdeaOffscreenCPU_DeterministicGolden(t *testing.T) {
+// TestIdeaOffscreen_DeterministicGolden 验证固定时钟下：两次独立 GPU 会话的
+// 节点树 Diff 一致、截图像素 Golden Diff 一致。把「截图可重复」变成可失败断言。
+func TestIdeaOffscreen_DeterministicGolden(t *testing.T) {
 	initIdeaFixture()
 	dir := t.TempDir()
-	cfg := ideaCPUConfig()
+	cfg := ideaGPUConfig()
 
 	render := func(tag string) *probe.Snapshot {
 		t.Helper()
-		p := skia.NewProbeDriver()
+		p := rb.NewGPUProbeDriver()
 		defer p.Close()
 		if err := p.LoadApp(ideaBlueprint(), cfg); err != nil {
 			t.Fatalf("LoadApp(%s): %v", tag, err)
@@ -191,81 +206,4 @@ func TestIdeaOffscreenCPU_DeterministicGolden(t *testing.T) {
 		t.Errorf("固定时钟下截图应逐像素一致: mismatch=%d/%d ratio=%.6f maxDelta=%.0f entries=%v",
 			pd.Mismatch, pd.Total, pd.Ratio, pd.MaxDelta, pd.Entries)
 	}
-}
-
-// TestIdeaOffscreenGPU_RealAppTextAssertion 在 GPU 离屏下对真实 app 断言文本锚点与截图。
-// GPU 驱动当前 Snapshot 不填 rect/trace，故严格只断言文本与截图，按能力声明区分，
-// 不拿 CPU 观测面冒充 GPU。无 GPU adapter 时明确 skip（不回退 CPU）。
-func TestIdeaOffscreenGPU_RealAppTextAssertion(t *testing.T) {
-	initIdeaFixture()
-	p := rb.NewGPUProbeDriver()
-	defer p.Close()
-
-	if err := p.LoadApp(ideaBlueprint(), ideaGPUConfig()); err != nil {
-		if strings.Contains(err.Error(), "无 GPU adapter") {
-			t.Skipf("本环境无 GPU adapter，GPU 用例跳过（不回退 CPU）: %v", err)
-		}
-		t.Fatalf("LoadApp(GPU 真实 gox-idea): %v", err)
-	}
-	dir := t.TempDir()
-	pngPath := filepath.Join(dir, "idea-gpu.png")
-	snap, err := p.Snapshot(probe.SnapshotOpts{Screenshot: true, PNGPath: pngPath, WithTree: true})
-	if err != nil {
-		t.Fatalf("Snapshot(GPU): %v", err)
-	}
-	if snap.Mode != probe.RenderModeGPUOffscreen {
-		t.Fatalf("GPU 快照模式错误: %q", snap.Mode)
-	}
-	if snap.PNGSha256 == "" || len(snap.PNGSha256) != 64 {
-		t.Fatalf("GPU 截图 SHA256 缺失/非法: %+v", snap)
-	}
-	if snap.Frames < 1 {
-		t.Errorf("GPU 未发生真实绘制: frames=%d", snap.Frames)
-	}
-	// 文字丢失断言：GPU 曾出现「截图缺字」，文本锚点 + 节点数能直接抓住。
-	assertTextAnchors(t, snap)
-	if len(probe.FlattenTree(snap.Tree)) < 100 {
-		t.Errorf("GPU 节点树过小: %d", len(probe.FlattenTree(snap.Tree)))
-	}
-}
-
-// TestIdeaOffscreenCPUGPU_TextParity 断言 CPU 与 GPU 两种模式下文本锚点集合一致，
-// 保证「同一真实 app 在两种渲染模式渲染出相同内容」。
-// GPU 无 adapter 时 skip。
-func TestIdeaOffscreenCPUGPU_TextParity(t *testing.T) {
-	initIdeaFixture()
-	snapOf := func(p probe.AppDriver, cfg probe.OffscreenConfig) *probe.Snapshot {
-		t.Helper()
-		if err := p.LoadApp(ideaBlueprint(), cfg); err != nil {
-			t.Fatalf("LoadApp: %v", err)
-		}
-		s, err := p.Snapshot(probe.SnapshotOpts{WithTree: true})
-		if err != nil {
-			t.Fatalf("Snapshot: %v", err)
-		}
-		return s
-	}
-
-	cpuDriver := skia.NewProbeDriver()
-	defer cpuDriver.Close()
-	cpuSnap := snapOf(cpuDriver, ideaCPUConfig())
-
-	gpuDriver := rb.NewGPUProbeDriver()
-	defer gpuDriver.Close()
-	var gpuSnap *probe.Snapshot
-	if err := gpuDriver.LoadApp(ideaBlueprint(), ideaGPUConfig()); err != nil {
-		if strings.Contains(err.Error(), "无 GPU adapter") {
-			t.Skip("本环境无 GPU adapter，CPU/GPU 一致性用例跳过")
-		}
-		t.Fatalf("LoadApp(GPU): %v", err)
-	}
-	var sErr error
-	gpuSnap, sErr = gpuDriver.Snapshot(probe.SnapshotOpts{WithTree: true})
-	if sErr != nil {
-		t.Fatalf("Snapshot(GPU): %v", sErr)
-	}
-
-	// 两种模式的文本锚点都必须全部存在。
-	assertTextAnchors(t, cpuSnap)
-	assertTextAnchors(t, gpuSnap)
 }

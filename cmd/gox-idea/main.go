@@ -17,23 +17,20 @@ import (
 	"strings"
 	"time"
 
-	skia "github.com/robertpanvip/gox-backend-skia"
 	rb "github.com/robertpanvip/gox-backend-rust"
-	"github.com/robertpanvip/gox-idea/ui"
-	"github.com/robertpanvip/gox-idea/ui/interp"
 	gxapp "github.com/robertpanvip/gox-core/runtime/app"
 	"github.com/robertpanvip/gox-core/runtime/probe"
 	"github.com/robertpanvip/gox-core/widgets"
+	"github.com/robertpanvip/gox-idea/ui"
+	"github.com/robertpanvip/gox-idea/ui/interp"
 )
 
 func main() {
 	var pathFlag string
 	var offscreen bool
-	var gpuMode bool
 	var outDir string
 	flag.StringVar(&pathFlag, "path", "", "项目根目录（默认用内置示例库；传目录则扫描真实项目树）")
-	flag.BoolVar(&offscreen, "offscreen", false, "以 Offscreen 模式运行（无显示器，输出截图与诊断）")
-	flag.BoolVar(&gpuMode, "gpu", false, "Offscreen 用 GPU 离屏（默认 CPU 光栅）")
+	flag.BoolVar(&offscreen, "offscreen", false, "以 Offscreen 模式运行（GPU 离屏/llvmpipe 软件模拟，输出截图与诊断）")
 	flag.StringVar(&outDir, "out", ".", "Offscreen 输出目录")
 	devFlag := flag.Bool("dev", false, "DEV 热更新：编辑 GX 源码或外部改文件后自动解释刷新预览（无需重新 build）")
 	flag.Parse()
@@ -55,7 +52,7 @@ func main() {
 	}
 	if offscreen {
 		initUIForOffscreen(root)
-		if err := runIdeaOffscreen(func() any { return ui.Playground() }, title, outDir, gpuMode); err != nil {
+		if err := runIdeaOffscreen(func() any { return ui.Playground() }, title, outDir); err != nil {
 			fmt.Fprintln(os.Stderr, "offscreen 失败:", err)
 			os.Exit(1)
 		}
@@ -287,27 +284,22 @@ func initUIForOffscreen(root string) {
 
 // runIdeaOffscreen 用 Skia CPU 或 Rust GPU 两种离屏模式渲染真实 IDE 场景树。
 // 同一个 ui.Playground build 被两种模式复用，产出截图/树/布局/Render Trace。
-func runIdeaOffscreen(build func() any, title, outDir string, gpuMode bool) error {
+func runIdeaOffscreen(build func() any, title, outDir string) error {
 	if err := os.MkdirAll(outDir, 0755); err != nil {
 		return err
 	}
 	bp := &probe.AppBlueprint{
 		Name: "gox-idea", Title: title, Width: 1400, Height: 860, Kind: "gx", Build: build,
 	}
+	// 全量单轨：Offscreen 固定走 GPU 离屏（无硬件 GPU 时由 llvmpipe 软件模拟），
+	// 不再维护 Skia CPU 光栅分支。
 	cfg := probe.OffscreenConfig{
-		Mode: probe.RenderModeCPURaster, Width: 1400, Height: 860, App: "gox-idea",
+		Mode: probe.RenderModeGPUOffscreen, Width: 1400, Height: 860, App: "gox-idea",
 		Determinism: probe.DeterminismConfig{FixedClockUnixNano: 1700000000000000000, DPR: 1},
 	}
-	var driver probe.AppDriver
-	tag := "cpu"
-	if gpuMode {
-		cfg.Mode = probe.RenderModeGPUOffscreen
-		driver = rb.NewGPUProbeDriver()
-		tag = "gpu"
-	} else {
-		driver = skia.NewProbeDriver()
-	}
+	driver := probe.AppDriver(rb.NewGPUProbeDriver())
 	defer driver.Close()
+	tag := "gpu"
 	if err := driver.LoadApp(bp, cfg); err != nil {
 		return err
 	}
@@ -324,6 +316,6 @@ func runIdeaOffscreen(build func() any, title, outDir string, gpuMode bool) erro
 		return err
 	}
 	fmt.Printf("offscreen ok: backend=%s mode=%s frames=%d nodes=%d png=%s sha=%s\n",
-		snap.Backend, snap.Mode, snap.Frames, len(snap.Tree), snap.PNGPath, snap.PNGSha256)
+		snap.Backend, snap.Mode, snap.Frames, len(probe.FlattenTree(snap.Tree)), snap.PNGPath, snap.PNGSha256)
 	return nil
 }

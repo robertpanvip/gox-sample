@@ -273,6 +273,37 @@ signal、行不重建，若 tone 传的是 `projectRowFg(n)` 的静态求值结�
 正常编辑每次仅做镜像比较，无额外重绘成本。两个测试均用真实接线、做了缺陷注入验证
 （禁用夹紧即变红）。回归脚本新增 `core-scroll` 套件纳入这两个用例。
 
+## 全量单轨到 GPU 离屏（llvmpipe 软件模拟）
+
+**决策**：不再维护 Skia CPU 光栅这套"第二渲染后端"。生产桌面 app 本就只用
+Rust/wgpu（`gxapp.Use(rb.NewBackend())`），Skia 只留在 probe/离屏测试。本轮把
+probe 测试、offscreen CLI、回归脚本全部切到 GPU 离屏，无硬件 GPU 时由 Mesa
+llvmpipe（`wgpu` 经 GL 后端）软件模拟——**同一套 WGSL 管线，软件执行**。
+
+**关键障碍与解法**：GPU probe 原先缺绝对坐标观测面（只能从 `MeasuredSize` 拿
+w/h，x/y 恒 0），直接切换会让所有位置断言失效。解法是复用 Rust 已有的全节点
+布局盒 `DisplayList.node_boxes`（scan 全树收集，含静态节点），新增：
+- `gx_offscreen_node_boxes` C ABI：导出 `(nid,x,y,w,h)` + `text_ops` 计数；
+- 浮层 override 同步：scan 阶段记录的浮层是布局流原始坐标，在 `place_overlay`
+  算出目标位置后同步进 node_boxes，观测面与绘制一致；
+- Go `GPUProbeDriver.boxProvider` 改用导出坐标，`findNodeAtPointGPU` 用它做
+  坐标→节点命中（Skia 靠 Hits，GPU 靠 node_boxes，同口径）。
+
+**迁移结果**：
+- gox-idea：交互/场景/popover/offscreen 全切 GPU；`assertOverlayAt` 从"硬编码
+  x 指纹"改成"点击落在命中锚点矩形内"（跨后端通用，且更严谨）；
+- desktop-demo：PULSE 交互/离屏全切 GPU（注释"无 GPU 入口"已过时）；
+- CLI：`-offscreen` 固定 GPU，`-gpu` flag 与 Skia CPU 分支移除；
+- 回归脚本：截图采集只跑 gpu-offscreen 一种模式。
+
+**验证**：全套 21 断言用例 + 2 GPU 截图采集全绿。**缺陷注入**：禁用 GPU 绝对
+坐标导出后，位置/交互/场景测试全红——证明单轨测试真实依赖并覆盖这条新链路，
+不是永远绿。
+
+**保留项（诚实说明）**：三端一致性脚本 `threeway-parity.sh` 仍跑 Skia/Yoga 一
+角——它是**样式语义交叉校验**（rect/text-dy/order/hit 在两套布局引擎上一致），
+属编译器层正确性验证，不是第二套生产后端。Web/wasm 后端同样保留（浏览器目标）。
+
 ## 已知差异（诚实记录，不掩盖）
 
 - **折行口径**：Rust `wrap_text` 与 Skia 测量在极窄盒（如 10px 字号的菜单项 18px 宽）上的折行判定略有差异（GPU 把 "File" 折成两行），文字仍可见，属跨后端测量精度边界，不影响可读性。

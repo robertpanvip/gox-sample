@@ -92,9 +92,9 @@ run_capture() {
   fi
 }
 
-run_capture desktop-demo cpu-raster "$OUT/.desktop-demo" -offscreen -out "$OUT/desktop-demo-cpu-raster"
-run_capture gox-idea      cpu-raster "$OUT/.gox-idea"      -offscreen -out "$OUT/gox-idea-cpu-raster"
-run_capture gox-idea      gpu-offscreen "$OUT/.gox-idea"   -offscreen -gpu -out "$OUT/gox-idea-gpu-offscreen"
+# 全量单轨：Offscreen 固定 GPU（无硬件 GPU 由 llvmpipe 软件模拟），不再采 CPU 光栅。
+run_capture desktop-demo gpu-offscreen "$OUT/.desktop-demo" -offscreen -out "$OUT/desktop-demo-gpu-offscreen"
+run_capture gox-idea      gpu-offscreen "$OUT/.gox-idea"      -offscreen -out "$OUT/gox-idea-gpu-offscreen"
 
 # ---- 3. 生成 JSON 报告 ----
 python3 - "$REPORT_TSV" "$OUT/offscreen-report.json" <<'PY'
@@ -115,8 +115,8 @@ report = {
     "skipped": summary.get("SKIP", 0),
     "ok": summary.get("FAIL", 0) == 0,
     "notes": [
-        "probe-assertions 用例是核心判据：文本锚点/布局/Trace 文字绘制/Golden Diff/CPU-GPU 一致性，能抓丢字等真实缺陷",
-        "CPU(cpu-raster) 与 GPU(gpu-offscreen) 分别执行，不相互替代：CPU 通过不代表 GPU 正确",
+        "probe-assertions 用例是核心判据：文本锚点/布局/Trace 文字绘制/Golden Diff/交互因果/位置断言",
+        "全量单轨 GPU(gpu-offscreen)：无硬件 GPU 时由 llvmpipe 软件模拟，只维护一套渲染后端",
         "gox-term 为 bubbletea 终端 TUI，非 GX 场景树应用，明确排除 Offscreen",
     ],
 }

@@ -9,13 +9,13 @@ package main
 //   - 非确定性（固定时钟下两次独立渲染的截图像素 + 节点树 Golden Diff）
 //
 // PULSE 离屏模式固定时钟、不启动数据流 goroutine，count=42/doubled=84 等
-// 派生值确定，故可做严格 Golden。本 app 无 GPU 离屏入口，仅 CPU 光栅。
+// 派生值确定，故可做严格 Golden。本 app 已单轨到 GPU 离屏（llvmpipe 软件模拟），不再维护 Skia CPU 光栅。
 
 import (
 	"path/filepath"
 	"testing"
 
-	skia "github.com/robertpanvip/gox-backend-skia"
+	rb "github.com/robertpanvip/gox-backend-rust"
 	"github.com/robertpanvip/gox-core/runtime/probe"
 )
 
@@ -39,9 +39,9 @@ func pulseBlueprint() *probe.AppBlueprint {
 	}
 }
 
-func pulseCPUConfig() probe.OffscreenConfig {
+func pulseGPUConfig() probe.OffscreenConfig {
 	return probe.OffscreenConfig{
-		Mode: probe.RenderModeCPURaster, Width: pulseProbeW, Height: pulseProbeH, App: "desktop-demo",
+		Mode: probe.RenderModeGPUOffscreen, Width: pulseProbeW, Height: pulseProbeH, App: "desktop-demo",
 		Determinism: probe.DeterminismConfig{FixedClockUnixNano: pulseFixedNano, DPR: 1},
 	}
 }
@@ -57,13 +57,13 @@ func assertPulseAnchors(t *testing.T, snap *probe.Snapshot) {
 	}
 }
 
-// TestPulseOffscreenCPU_RealAppAssertions 验证真实 PULSE 场景树的文本、布局、
+// TestPulseOffscreenGPU_RealAppAssertions 验证真实 PULSE 场景树的文本、布局、
 // Trace 文字绘制与资源状态。
-func TestPulseOffscreenCPU_RealAppAssertions(t *testing.T) {
-	p := skia.NewProbeDriver()
+func TestPulseOffscreenGPU_RealAppAssertions(t *testing.T) {
+	p := rb.NewGPUProbeDriver()
 	defer p.Close()
 
-	if err := p.LoadApp(pulseBlueprint(), pulseCPUConfig()); err != nil {
+	if err := p.LoadApp(pulseBlueprint(), pulseGPUConfig()); err != nil {
 		t.Fatalf("LoadApp(真实 PULSE): %v", err)
 	}
 	dir := t.TempDir()
@@ -107,14 +107,14 @@ func TestPulseOffscreenCPU_RealAppAssertions(t *testing.T) {
 	}
 }
 
-// TestPulseOffscreenCPU_DeterministicGolden 验证固定时钟下两次独立渲染的
+// TestPulseOffscreenGPU_DeterministicGolden 验证固定时钟下两次独立渲染的
 // 截图像素与节点树结构一致。此前从未有人对 desktop-demo 做过 Golden 断言。
-func TestPulseOffscreenCPU_DeterministicGolden(t *testing.T) {
+func TestPulseOffscreenGPU_DeterministicGolden(t *testing.T) {
 	dir := t.TempDir()
-	cfg := pulseCPUConfig()
+	cfg := pulseGPUConfig()
 	render := func(tag string) *probe.Snapshot {
 		t.Helper()
-		p := skia.NewProbeDriver()
+		p := rb.NewGPUProbeDriver()
 		defer p.Close()
 		if err := p.LoadApp(pulseBlueprint(), cfg); err != nil {
 			t.Fatalf("LoadApp(%s): %v", tag, err)

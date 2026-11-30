@@ -14,7 +14,6 @@ package main
 import (
 	"testing"
 
-	skia "github.com/robertpanvip/gox-backend-skia"
 	"github.com/robertpanvip/gox-core/runtime/probe"
 )
 
@@ -25,7 +24,7 @@ type overlayAt struct {
 	AnchorRect *probe.Rect
 }
 
-func readOverlay(t *testing.T, p *skia.ProbeDriver) overlayAt {
+func readOverlay(t *testing.T, p probe.AppDriver) overlayAt {
 	t.Helper()
 	snap, err := p.Snapshot(probe.SnapshotOpts{WithTree: true})
 	if err != nil {
@@ -66,9 +65,11 @@ var menuOverlaySteps = []struct {
 	{"Run", 354, 15, 336, 6},
 }
 
-// assertOverlayAt 断言：当前浮层精确贴在指定 trigger 下方，且锚点 id 匹配该 trigger。
-// 这是"点击位置 ↔ 弹出位置"的核心因果断言。
-func assertOverlayAt(t *testing.T, p *skia.ProbeDriver, stepName string, anchorX, anchorY float64) {
+// assertOverlayAt 断言：当前浮层精确贴在"所点 trigger"下方，且锚点就是该 trigger。
+// 这是"点击位置 ↔ 弹出位置"的核心因果断言。clickX/clickY 是点击中心，
+// 用它验证命中锚点（而非硬编码 x 指纹——Skia Hits 是 border-box、GPU
+// node_boxes 是 content-box，两者 x 差几 px，硬编码无法跨后端复用）。
+func assertOverlayAt(t *testing.T, p probe.AppDriver, stepName string, clickX, clickY float64) {
 	t.Helper()
 	ov := readOverlay(t, p)
 	if ov.PopRect == nil {
@@ -80,15 +81,19 @@ func assertOverlayAt(t *testing.T, p *skia.ProbeDriver, stepName string, anchorX
 		return
 	}
 	const tol = 1.0
-	// 锚点本身必须就是所点 trigger（不能命中了别的菜单的锚点）。
-	if d := ov.AnchorRect.X - anchorX; d > tol || d < -tol {
-		t.Errorf("[%s] 点击命中的锚点不对: 期望锚点 x=%.0f, 实得锚点 x=%.0f (浮层锚点 id=%s)", stepName, anchorX, ov.AnchorRect.X, ov.AnchorID)
+	// 锚点矩形必须包住点击位置（证明浮层锚定的就是刚点的那个 trigger，
+	// 而不是别的菜单）。两种后端的坐标口径虽差几 px，但点击都落在各自 trigger 内。
+	ar := ov.AnchorRect
+	if clickX < ar.X-tol || clickX > ar.X+ar.W+tol || clickY < ar.Y-tol || clickY > ar.Y+ar.H+tol {
+		t.Errorf("[%s] 点击(%.0f,%.0f)未落在命中锚点矩形内 %+v —— 浮层锚错了 trigger (id=%s)",
+			stepName, clickX, clickY, ar, ov.AnchorID)
 	}
-	// 浮层 y 必须 = 锚点底 + offset（bottom 定位），x 必须 = 锚点左（start 对齐）。
-	if d := ov.PopRect.X - ov.AnchorRect.X; d > tol || d < -tol {
-		t.Errorf("[%s] 弹出位置与点击位置不对应（水平）: 期望浮层 x≈锚点 x=%.0f, 实得浮层 x=%.0f (偏差 %.0f)", stepName, ov.AnchorRect.X, ov.PopRect.X, d)
+	// 浮层 x 必须 = 锚点 x（start 对齐）。
+	if d := ov.PopRect.X - ar.X; d > tol || d < -tol {
+		t.Errorf("[%s] 弹出位置与点击位置不对应（水平）: 期望浮层 x≈锚点 x=%.0f, 实得浮层 x=%.0f (偏差 %.0f)", stepName, ar.X, ov.PopRect.X, d)
 	}
-	wantPopY := ov.AnchorRect.Y + ov.AnchorRect.H + popoverOffset
+	// 浮层 y 必须 = 锚点底 + offset（bottom 定位）。
+	wantPopY := ar.Y + ar.H + popoverOffset
 	if d := ov.PopRect.Y - wantPopY; d > tol || d < -tol {
 		t.Errorf("[%s] 弹出位置与点击位置不对应（垂直）: 期望浮层 y=%.0f(锚点底+offset), 实得 %.0f (偏差 %.0f)", stepName, wantPopY, ov.PopRect.Y, d)
 	}
@@ -108,7 +113,7 @@ func TestPopoverPosition(t *testing.T) {
 	// 点同一个菜单两次即关闭，保证下一步从干净状态开始。
 	for _, s := range menuOverlaySteps {
 		ideClick(t, p, s.x, s.y)
-		assertOverlayAt(t, p, "步骤:点开 "+s.name, s.anchorX, s.anchorY)
+		assertOverlayAt(t, p, "步骤:点开 "+s.name, s.x, s.y)
 		// 关闭：页面应回到无浮层。
 		ideClick(t, p, s.x, s.y)
 		if ov := readOverlay(t, p); ov.PopRect != nil {
@@ -119,11 +124,11 @@ func TestPopoverPosition(t *testing.T) {
 	// 步骤6~8：连续切换场景（不关闭直接点另一个）——这是"有些时候"最易出错的路径。
 	// 浮层必须跟随最后点击的 trigger，不能停留在上一个位置。
 	ideClick(t, p, menuOverlaySteps[0].x, menuOverlaySteps[0].y)
-	assertOverlayAt(t, p, "步骤6:切到 File", menuOverlaySteps[0].anchorX, menuOverlaySteps[0].anchorY)
+	assertOverlayAt(t, p, "步骤6:切到 File", menuOverlaySteps[0].x, menuOverlaySteps[0].y)
 	ideClick(t, p, menuOverlaySteps[2].x, menuOverlaySteps[2].y)
-	assertOverlayAt(t, p, "步骤7:直接切到 View", menuOverlaySteps[2].anchorX, menuOverlaySteps[2].anchorY)
+	assertOverlayAt(t, p, "步骤7:直接切到 View", menuOverlaySteps[2].x, menuOverlaySteps[2].y)
 	ideClick(t, p, menuOverlaySteps[3].x, menuOverlaySteps[3].y)
-	assertOverlayAt(t, p, "步骤8:直接切到 Run", menuOverlaySteps[3].anchorX, menuOverlaySteps[3].anchorY)
+	assertOverlayAt(t, p, "步骤8:直接切到 Run", menuOverlaySteps[3].x, menuOverlaySteps[3].y)
 
 	// 步骤9：关闭后重新打开，浮层位置仍正确（无状态残留）。
 	ideClick(t, p, menuOverlaySteps[3].x, menuOverlaySteps[3].y)
@@ -131,7 +136,7 @@ func TestPopoverPosition(t *testing.T) {
 		t.Fatalf("步骤9 关闭 Run 后不应有浮层, 实得 %v", ov.PopRect)
 	}
 	ideClick(t, p, menuOverlaySteps[0].x, menuOverlaySteps[0].y)
-	assertOverlayAt(t, p, "步骤9:重开 File", menuOverlaySteps[0].anchorX, menuOverlaySteps[0].anchorY)
+	assertOverlayAt(t, p, "步骤9:重开 File", menuOverlaySteps[0].x, menuOverlaySteps[0].y)
 }
 
 // TestPopoverSurviveFullRebuild 复现用户指出的"全量重建"路径：桌面端主题切换/
@@ -144,7 +149,7 @@ func TestPopoverSurviveFullRebuild(t *testing.T) {
 	// 步骤1：点开靠右的 Run 菜单（最易暴露错位）。
 	s := menuOverlaySteps[3]
 	ideClick(t, p, s.x, s.y)
-	assertOverlayAt(t, p, "步骤1:点开 Run", s.anchorX, s.anchorY)
+	assertOverlayAt(t, p, "步骤1:点开 Run", s.x, s.y)
 
 	// 步骤2：菜单打开状态下，模拟主题切换触发 app.Render 全量重建。
 	if err := p.Reload(); err != nil {
@@ -152,16 +157,16 @@ func TestPopoverSurviveFullRebuild(t *testing.T) {
 	}
 	// 重建后菜单应保持打开（OpenMenu 是全局 signal，不随树重建复位），
 	// 浮层仍须精确贴在 Run 下方。
-	assertOverlayAt(t, p, "步骤2:全量重建后", s.anchorX, s.anchorY)
+	assertOverlayAt(t, p, "步骤2:全量重建后", s.x, s.y)
 
 	// 步骤3：重建后再点另一个菜单，切换仍正确。
 	s2 := menuOverlaySteps[0]
 	ideClick(t, p, s2.x, s2.y)
-	assertOverlayAt(t, p, "步骤3:重建后切到 File", s2.anchorX, s2.anchorY)
+	assertOverlayAt(t, p, "步骤3:重建后切到 File", s2.x, s2.y)
 
 	// 步骤4：再次全量重建，浮层仍在 File 下方。
 	if err := p.Reload(); err != nil {
 		t.Fatalf("步骤4 全量重建失败: %v", err)
 	}
-	assertOverlayAt(t, p, "步骤4:再重建后", s2.anchorX, s2.anchorY)
+	assertOverlayAt(t, p, "步骤4:再重建后", s2.x, s2.y)
 }

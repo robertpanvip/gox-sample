@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"time"
 
-	skia "github.com/robertpanvip/gox-backend-skia"
 	rb "github.com/robertpanvip/gox-backend-rust"
 	gxapp "github.com/robertpanvip/gox-core/runtime/app"
 	"github.com/robertpanvip/gox-core/runtime/probe"
@@ -185,14 +184,14 @@ func runOffscreen(build func() any, outDir string) error {
 		Name: "desktop-demo", Title: "PULSE Dashboard",
 		Width: 760, Height: 640, Kind: "gx", Build: build,
 	}
-	// 固定时钟 + DPR，保证跨次截图可重复。
+	// 固定时钟 + DPR，保证跨次截图可重复。全量单轨到 GPU 离屏（llvmpipe 软件模拟）。
 	cfg := probe.OffscreenConfig{
-		Mode:        probe.RenderModeCPURaster,
-		Width:       760, Height: 640,
+		Mode:  probe.RenderModeGPUOffscreen,
+		Width: 760, Height: 640,
 		App:         "desktop-demo",
 		Determinism: probe.DeterminismConfig{FixedClockUnixNano: 1700000000000000000, DPR: 1},
 	}
-	driver := skia.NewProbeDriver()
+	driver := probe.AppDriver(rb.NewGPUProbeDriver())
 	defer driver.Close()
 	if err := driver.LoadApp(bp, cfg); err != nil {
 		return err
@@ -212,6 +211,6 @@ func runOffscreen(build func() any, outDir string) error {
 		return err
 	}
 	fmt.Printf("offscreen ok: backend=%s mode=%s frames=%d nodes=%d png=%s sha=%s\n",
-		snap.Backend, snap.Mode, snap.Frames, len(snap.Tree), snap.PNGPath, snap.PNGSha256)
+		snap.Backend, snap.Mode, snap.Frames, len(probe.FlattenTree(snap.Tree)), snap.PNGPath, snap.PNGSha256)
 	return nil
 }
