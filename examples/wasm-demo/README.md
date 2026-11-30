@@ -31,7 +31,7 @@ npm run build            # tsc → dist/main.js
 
 `tsconfig.json` 开启的严格项：`strict`、`noImplicitAny`、`strictNullChecks`、`useUnknownInCatchVariables`（catch 用 `unknown` + 类型守卫）、`noUnusedLocals/Parameters`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`、`noPropertyAccessFromIndexSignature`、`noImplicitReturns`、`noFallthroughCasesInSwitch`、`noImplicitOverride`、`verbatimModuleSyntax`。前端源码不含任何 `any`；wasm_exec.js 是 Go 工具链生成的运行时胶水，仅通过 `wasm-exec.d.ts` 以只读类型接入。
 
-点击「点我 +1」：signal 写入 → gxapp 精确更新场景树文本 → Web 后端按 `ChangeSetText` 增量打补丁到 DOM —— 与桌面 Skia/Rust 后端走的是同一条 gxapp 帧管线。
+点击「点我 +1」：signal 写入 → gxapp 精确更新场景树文本 → Web 后端按 `ChangeSetText` 增量打补丁到 DOM —— 与桌面 Rust/wgpu 后端走的是同一条 gxapp 帧管线。
 
 ## 与 GX 配合
 

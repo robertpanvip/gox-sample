@@ -16,11 +16,10 @@ loop.Then(
 
 | 宿主 | Executor | 驱动方式 |
 |---|---|---|
-| 桌面 GLFW + Skia | `glWindow.uiLoop`（`*loop.Queue`） | `Run()` 主循环每帧 `DrainTurn()` |
-| Rust 渲染后端 | Go 宿主侧同样 `*loop.Queue` | winit 事件循环每帧 drain；Rust 只收序列化场景树，不碰网络 |
+| 桌面 Rust/wgpu（当前） | Go 宿主侧 `*loop.Queue` | winit 事件循环每帧 drain；Rust 只收序列化场景树，不碰网络 |
 | Web / WASM | `loop.NewWakeExecutor(win.Post)` 补出 `PostMicro` | wake 里 `win.Post(func(){ exec.DrainTurn() })`，下一帧 drain |
 
-> Rust 是纯渲染后端（C ABI 收场景树，`image.rs` 明确"Rust 端无 HTTP 栈"），故网络与业务逻辑都在 Go 宿主侧，与桌面共用同一份驱动。
+> Rust 是纯渲染后端（C ABI 收场景树，`image.rs` 明确"Rust 端无 HTTP 栈"），故网络与业务逻辑都在 Go 宿主侧，与桌面共用同一份驱动。早期 GLFW+Skia 桌面驱动（`glWindow.uiLoop`）属历史实现，已被 Rust/wgpu 单轨替代。
 
 ## 运行
 

@@ -1,6 +1,6 @@
 # gox-sample — GoX 命令行工具与平台示例
 
-本仓是 GoX 三仓布局中的**工具与示例仓**：命令行工具（`gox-tui` / `gox-idea` / `gox-term`）和依赖真实后端的平台示例（桌面 Skia/Rust、Web/wasm、Android、路由器等）。
+本仓是 GoX 三仓布局中的**工具与示例仓**：命令行工具（`gox-tui` / `gox-idea` / `gox-term`）和依赖真实后端的平台示例（桌面 Rust/wgpu、Web/wasm、Android、路由器等）。生产桌面与 probe/离屏回归统一走 Rust/wgpu 单轨（无硬件 GPU 时 llvmpipe 软件模拟）。
 
 语言语法、编译器、LSP、运行时（scene / app / signal / list / router）与预制控件库都在 **[gox-core](https://github.com/robertpanvip/gox-core)** 仓，渲染后端（Skia / Rust / Web / GPU）在 **[gox-backend](https://github.com/gox-projects/gox-backend)** 仓。本仓**不含**这些核心代码，请勿在本仓查找 `runtime/` / `pkg/` / `internal/` / `docs/`——它们不存在。
 
@@ -49,7 +49,7 @@ make clean          # 清理构建产物
 
 | 示例 | 说明 |
 |---|---|
-| `desktop-demo` | GX → Skia 真实桌面窗口，用 gox-core 预制 `widgets` 控件的可输入看板 |
+| `desktop-demo` | GX → Rust/wgpu 真实桌面窗口，用 gox-core 预制 `widgets` 控件的可输入看板 |
 | `widget-showcase` / `web-widget-showcase` | Apple macOS 风格组件库的可视化验证（桌面 / Web-wasm） |
 | `icon-gallery` | 具名矢量图标组件集 showcase |
 | `skia-gallery` / `skia-style-demo` / `skia-overlay-demo` | 组件画廊、高级样式（absolute/shadow/虚拟滚动/transition）、浮层命中验证（V2 Rust 后端） |
@@ -57,7 +57,7 @@ make clean          # 清理构建产物
 | `router-desktop` | 真实桌面窗口里跑 `gxrouter` 转场动画（手动 FrameScheduler 控制时序） |
 | `fetch-demo` | 网络请求示例 |
 | `fpsbench` | 高刷帧率实测工具 |
-| `playground` | 「用 GX 写 GX」自举 playground（桌面 skia+GLFW / 网页 web+wasm 共用场景树；单文件 `web/playground.html` 内联 wasm 可直接双击打开） |
+| `playground` | 「用 GX 写 GX」自举 playground（桌面 Rust/wgpu+winit / 网页 web+wasm 共用场景树；单文件 `web/playground.html` 内联 wasm 可直接双击打开） |
 | `rn-ports` | React Native 应用移植集（井字棋 / 计算器 / 列表等，对照测试） |
 
 各示例多为独立 module，进入目录后按其 `README.md`（若有）或 `go.mod` 运行。预制控件库 `widgets` 的 import 路径是 `github.com/robertpanvip/gox-core/widgets`，不是后端仓路径。

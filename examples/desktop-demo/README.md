@@ -1,8 +1,15 @@
 # Gox 桌面 Demo —— PULSE 实时数据看板
 
-这是从 **GX 源码 → Go 编译 → Skia 真实窗口渲染 → 交互** 的端到端可运行 demo。
-它把前面所有评审轮次里打磨的能力（signal 响应式、JSX 组件、事件、Skia 后端、
-Yoga 3.x 布局、**后端预制控件库**、**真实键盘输入**）串成一个有审美的深色数据看板。
+这是从 **GX 源码 → Go 编译 → Rust/wgpu 真实窗口渲染 → 交互** 的端到端可运行 demo。
+它把 signal 响应式、JSX 组件、事件、Rust/wgpu 后端、Taffy 布局、**预制控件库**、
+**真实键盘输入**串成一个有审美的深色数据看板。
+
+> **后端已收敛（2026-11）**：本 demo 的生产窗口与 Offscreen 自动化测试统一走
+> **Rust/wgpu 单轨**（`gxapp.Use(rb.NewBackend())`，无硬件 GPU 时由 Mesa llvmpipe
+> 软件模拟）。早期版本用 GLFW + Skia + Yoga，那段实现与文档（含下文的布局/样式/
+> 线程模型小节）属**历史架构记录**，代码已切换到 `main.go` 中的 V2 装配；
+> 控件库已在 gox-core `widgets`，不再是 skia 后端子包。读历史小节时请以此为准。
+> 真实的 probe 断言（首屏/交互因果/滚动/确定性 Golden）见同目录 `*_probe_test.go`。
 
 ![运行效果](./preview.png)
 
@@ -21,14 +28,14 @@ xvfb-run -a go run .
 - 点击 `+ BOOST` / `- RESET` 即时增减 10，`CLEAR` 清空输入框；图表与卡片同步刷新。
 - `ESC` 或 `Ctrl+Q` 退出。
 
-## 后端预制控件库（widgets）
+## 预制控件库（widgets）
 
 **所有 KPI 卡片、徽章、进度条、输入框、按钮都不是业务手写的样式**——它们来自
-skia 后端独立 module 里的预制组件库 `github.com/robertpanvip/gox-sample/widgets`。
-业务 JSX 只描述语义，外观（配色/圆角/描边/间距/字号）全部预制在后端：
+gox-core 的预制组件库 `github.com/robertpanvip/gox-core/widgets`（后端无关，产出场景树）。
+业务 JSX 只描述语义，外观（配色/圆角/描边/间距/字号）全部沉淀在控件库：
 
 ```jsx
-import widgets "github.com/robertpanvip/gox-sample/widgets"
+import widgets "github.com/robertpanvip/gox-core/widgets"
 
 <widgets.row gap="14">
   <widgets.card title="REQUESTS" tone="cyan" width="196">…</widgets.card>
@@ -49,9 +56,9 @@ import widgets "github.com/robertpanvip/gox-sample/widgets"
 | `widgets.divider` | `width` | 分隔线 |
 | `widgets.row` / `widgets.col` | `gap` `align` `justify` `width` `children` | Flex 容器 |
 
-组件库**只依赖 host 的 `gxscene`/`signal`**，不依赖 skia 绘制代码——它产出的是
-「带样式属性的场景树」，任何理解这些 additive 属性的后端都能画。因此把控件库放进
-后端 module **不影响"后端可剥离、核心零改动"结论**：`runtime/`、`pkg/`、`cmd/` 一行未改。
+组件库**只依赖 host 的 `gxscene`/`signal`**，不依赖任何绘制后端代码——它产出的是
+「带样式属性的场景树」，任何理解这些 additive 属性的后端都能画。因此控件库放在
+gox-core、后端可独立替换：`runtime/`、`pkg/`、`cmd/` 一行未改。
 
 GX 侧用小写 `widgets.button` 书写，编译器按 Go 来源约定还原为 `widgets.Button` 导出名。
 
@@ -70,34 +77,35 @@ signal 作为 JSX 属性会被编译器自动解引用成值 getter（`value={na
 - **焦点**：点击命中的若是输入框（含其文字子节点），`widgets.Focus(node)` 写入全局焦点
   id（signal）；边框/光标 getter 读它 → 自动重绘高亮。用业务传入的稳定 `id` 作标识，
   因为嵌在动态 `children` 插槽里的组件会被反复重建，随机 token 会失效。
-- **键盘**：GLFW `SetCharCallback`（可打印字符）和 `KeyCallback`（Backspace）经
+- **键盘**：窗口层的字符键（可打印字符）与 Backspace 经
   `widgets.InputChar/InputBackspace` 读焦点节点当前 value、算新文本、派发 `onInput`。
 - **光标闪烁**：包级 blink signal 由后台 goroutine 每 530ms 翻转，光标 getter 读它 → 闪烁。
-- **中文 / CJK 输入**：GLFW `CharCallback` 收到的是 Unicode rune，输入法上屏的汉字会作为
-  rune 经 `InputChar` 按字节追加、退格按 rune 删除（不会切出半个 UTF-8 字节）。渲染侧
-  `backend/skia/font.go` 为每个字符检测字形覆盖（`UnicharToGlyph`）：主字体 `sans-serif`
-  缺中文时按 `cjkFamilies` 候选列表（Noto Sans CJK SC / 苹方 / 微软雅黑 …）选第一个能覆盖
-  的字体，文本按字体分段绘制；measure 与绘制共用同一决策，混排宽度与落笔一致、不溢出。
-  注：GLFW 不处理输入法「组合中」的预编辑串，候选词 UI 由系统 IME 提供，仅最终上屏字进入输入框。
+- **中文 / CJK 输入**：窗口层收到的是 Unicode rune，输入法上屏的汉字经 `InputChar`
+  按字节追加、退格按 rune 删除（不会切出半个 UTF-8 字节）。当前 Rust/wgpu 后端用
+  glyphon + go-text  shaping，按字体分段绘制；measure 与绘制共用同一套字形度量，
+  混排宽度与落笔一致、不溢出。（早期 Skia 版本用 `backend/skia/font.go` 的
+  `UnicharToGlyph` + `cjkFamilies` 候选列表，属历史实现。）
+  注：窗口层不处理输入法「组合中」的预编辑串，候选词 UI 由系统 IME 提供，仅最终上屏字进入输入框。
 
-GUI 适配层（`glwindow.go`）只需在命中/键盘回调里调 `widgets.Focus / InputChar /
-InputBackspace`，无需理解控件内部结构和样式。
+GUI 适配层只需在命中/键盘回调里调 `widgets.Focus / InputChar / InputBackspace`，
+无需理解控件内部结构和样式。
 
 ## 完整链路（这个 demo 证明了什么）
 
 | 层 | 组件 | 职责 |
 |---|---|---|
 | 业务 | `app.gx` | GX 源码：signal、`Signal.computed` 派生、JSX + 预制控件、`onInput`/`onClick` handler、goroutine 实时流 |
-| 编译 | `gox build` | 把 `app.gx` 编译为 `main.go`（signal.New / gxscene.Render / gxapp.OpenWith / widgets.* 调用） |
+| 编译 | `gox build` | 把 `app.gx` 编译为 `main.go`（signal.New / gxscene.Render / gxapp.Use / widgets.* 调用） |
 | 响应式 host | `runtime/app` + `runtime/scene` + `runtime/signal` | signal 写入 → 精确更新场景树 → 自动触发窗口重绘（**零改动**） |
-| 渲染协议 | `backend/skia`（独立 module） | `skia.PaintTo` 场景树遍历 + Yoga Flexbox + 样式解析 + Skia 绘制；`widgets` 预制控件库 |
-| GUI 适配 | `glwindow.go` | `gxapp.Window`：GLFW 窗口 + Skia GL surface + 事件循环 + 命中/焦点/键盘派发 |
+| 渲染后端 | `gox-backend/rust`（`gxapp.Use(rb.NewBackend())`） | 场景树 → GRX 协议 → Taffy 布局 + wgpu/WGSL 绘制 + glyphon 文本；无硬件 GPU 时 llvmpipe 软件模拟 |
+| 预制控件库 | `gox-core/widgets` | 后端无关的卡片/徽章/进度条/输入框/按钮等，产出带样式属性的场景树 |
+| 自动化测试 | `*_probe_test.go` | probe 离屏断言：首屏文本/布局、交互因果、确定性 Golden（GPU 单轨） |
 
-## Flex 布局（Yoga 3.x 引擎）
+## Flex 布局（Taffy 引擎）
 
-布局由 **Yoga 3.x**（`github.com/ahati/yoga-go-binding`，C++20 `libyogacore.a` 的 Go 绑定，
-Meta 官方 Yoga 引擎的完整 C API 封装）完成，完全在 skia 后端内部，**核心运行时零感知**。
-JSX 属性原样进入 `Node.Props`，后端解释语义：
+当前 Rust/wgpu 后端的布局由 **Taffy**（Rust 实现）完成，完全在后端内部，**核心运行时零感知**。
+JSX 属性原样进入 `Node.Props`，后端解释语义。下表属性语义三端一致（Web DOM / 历史 Skia+Yoga /
+当前 Rust+Taffy），由 `threeway-parity.sh` 做语义交叉校验：
 
 | 属性 | 取值 | 说明 |
 |---|---|---|
@@ -108,17 +116,12 @@ JSX 属性原样进入 `Node.Props`，后端解释语义：
 | `align-content` | `flex-start` / `center` / `flex-end` / `space-between` / `space-around` / `stretch` | 多行交叉轴对齐 |
 | `gap` / `row-gap` / `column-gap` | 像素数（如 `12` / `"12px"`） | 统一 / 行 / 列间距（**原生支持**） |
 
-> 升级说明：早期用 2017 年的纯 Go 移植 `kjk/flex`（无原生 gap、不支持换行，gap 靠
-> margin 模拟）。现已换成 Yoga 3.x——原生 `gap`/`flex-wrap`/`space-evenly`/`align-content`
-> 等完整能力。Yoga 返回相对父节点坐标，后端递归累加父偏移换成画布坐标。
+> **组件透明性**：`NodeFragment`（组件槽 / 条件分支 / keyed 列表的 `#frag`）用
+> `display: contents` 语义——自身不产生布局盒子，children 直接参与父容器 flex 排版，
+> 否则 `Row > Card` 的多层组件包装会让横排退化成竖排。
 >
-> **组件透明性**：`NodeFragment`（组件槽 / 条件分支 / keyed 列表的 `#frag`）在 Yoga 里
-> 用 `display: contents` 语义——自身不产生布局盒子，children 直接参与父容器 flex 排版。
-> 否则预制控件库里 `Row > Card` 的多层组件包装会让横排退化成竖排
-> （`layout_test.go::TestFragmentTransparentInRow` 防回归）。
->
-> 代价：引入 CGO 依赖（预编译 `libyogacore.a` + `-lstdc++`），与已有 Skia CGO 无冲突，
-> 仍完全收在 skia 子模块内。
+> 历史注记：早期 Skia 后端曾用纯 Go 的 `kjk/flex`，后升级为 Yoga 3.x（CGO）；
+> 当前 Rust 后端改用 Taffy，不再有这份 CGO 布局依赖。属性语义保持一致。
 
 ## 视觉样式（圆角 / 描边 / 样式继承）
 
@@ -126,15 +129,15 @@ JSX 属性原样进入 `Node.Props`，后端解释语义：
 
 | 属性 | 说明 |
 |---|---|
-| `border-radius` | 圆角半径，走 Skia `DrawRoundRect` + 抗锯齿，自动钳制到短边一半 |
-| `border` + `border-width` | 描边颜色与宽度，走 Skia stroke 样式 |
+| `border-radius` | 圆角半径，走 Rust/wgpu 的 SDF 圆角矩形（instanced quad），自动钳制到短边一半 |
+| `border` + `border-width` | 描边颜色与宽度，走 SDF 描边环 |
 
-文本节点 Props 通常为空，`color`/`font-size`/`weight` 写在父元素上由 painter 沿祖先链继承，
-且 Yoga measure 用同样的字号，保证布局尺寸与实际绘制一致（`TestTextStyleInheritance` 防回归）。
+文本节点 Props 通常为空，`color`/`font-size`/`weight` 写在父元素上由后端沿祖先链继承，
+且布局 measure 用同样的字号，保证布局尺寸与实际绘制一致。
 
-**关键解耦结论**：整个真实 GUI 适配层（`glwindow.go`）只依赖 host 的 `gxapp.Window` 接口
-与 skia 后端的 `skia.PaintTo` + `widgets` 控件库 API。host 的 `runtime/`、`pkg/`、`cmd/`
-**一行都没改**——这正是"后端可剥离、依赖单向"结论的实证。
+**关键解耦结论**：业务只依赖 host 的 `gxapp` / `gxscene` / `signal` 与后端无关的
+`gox-core/widgets`；生产后端经 `gxapp.Use(rb.NewBackend())` 注入。host 的 `runtime/`、
+`pkg/`、`cmd/` **一行都没改**——这正是"后端可剥离、依赖单向"结论的实证。
 
 ## 从 GX 重新生成 main.go
 
@@ -152,25 +155,23 @@ go run .
 
 ## 依赖与构建说明
 
-- 本目录是**独立 Go module** `gox-desktop-demo`，通过根 `go.work` 与 host、skia 后端联调。
-- 依赖 host（`/workspace/gox`）、可剥离 skia 后端（`/workspace/gox/backend/skia`）及其
-  `widgets` 子包，均为本地 `replace`。
-- 链接依赖：go-skia 预编译静态库（`--start-group` 修复顺序）+ GLFW 的 X11 开发库。
-  沙箱里只有运行时 `.so.1`，仓库根的 `.demolibs/` 提供对应 `.so` 开发软链，由
-  `linkflags.go` 通过 `-L` 引入。常规 Linux 桌面装 `libglfw3-dev` + X11 dev 后无需此目录。
+- 本目录是**独立 Go module** `gox-desktop-demo`，通过根 `go.work` 与 host、gox-backend 联调。
+- 依赖 host `gox-core`、生产后端 `gox-backend/rust/go`（module `gox-backend-rust`）、
+  以及 `gox-core/widgets` 预制控件库，均为本地 `replace`。`go.mod` 中仍保留的
+  `gox-backend-skia` 依赖是早期实现的残留，运行时不使用。
+- Rust 静态库由 `gox-backend/rust/rust/build.sh` 构建并剥离 LLVM bitcode section；
+  无硬件 GPU 时 wgpu 走 Mesa llvmpipe（软件模拟），无需独立显卡。
 
 ### 线程模型（真实 GUI 的关键）
 
-GL context 只在主线程 `current`，而 signal effect 会在**写入方 goroutine**里回调
-`Window.Draw()`。因此 `glWindow.Draw()` 只加锁记录场景树并置 dirty，真正的 GL 绘制由
-主线程 `Run()` 事件循环里的 `paintNow()` 执行。键盘/焦点事件在主线程回调里派发，经
-widgets 层写 signal 触发重绘，全程不跨线程碰 GL。
+signal effect 会在**写入方 goroutine**里触发场景树更新，后端把变更累积成增量帧；
+真正的窗口绘制由 Rust 侧 winit 事件循环在窗口线程执行，键盘/焦点事件在该线程派发，
+经 widgets 层写 signal 触发下一帧重绘。（早期 GLFW+Skia 版本的 GL 主线程约束属历史实现。）
 
 ## 文件清单
 
-- `app.gx` — GX 源码（应用逻辑，使用后端预制控件）
-- `main.go` — `gox build` 生成的 Go 产物
-- `glwindow.go` — 真实 GLFW/Skia 窗口后端 + 事件循环 + 命中/焦点/键盘派发
-- `linkflags.go` — 静态库链接顺序 + X11 开发库路径
+- `app.gx` — GX 源码（应用逻辑，使用预制控件）
+- `main.go` — 应用装配与 `gox build` 生成的场景树；`gxapp.Use(rb.NewBackend())` 切到 Rust/wgpu；含 `-offscreen` 分支
+- `offscreen_probe_test.go` / `interaction_probe_test.go` — probe 自动化测试：GPU 离屏首屏断言、交互因果、确定性 Golden
 - `go.mod` / `go.sum` — 独立 module 依赖
 - `preview.png` — 运行效果截图（含聚焦输入框与实时输入态）
