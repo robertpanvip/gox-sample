@@ -8,6 +8,7 @@
 // 本文件只做引导、输入转发与 LSP 浮层，全程零 any。
 
 import type { GoxCursor, GoxPlaygroundAPI } from "./gox.js";
+import { CompilerClient } from "./compiler-client.js";
 
 interface Position { readonly line: number; readonly character: number }
 interface Range { readonly start: Position; readonly end: Position }
@@ -39,6 +40,10 @@ interface Elements {
   readonly hover: HTMLElement;
   /** 移动端软键盘代理：隐藏但可聚焦的 textarea。 */
   readonly mobileInput: HTMLTextAreaElement;
+  /** 浏览器内真实编译：按钮 / 状态 / 预览容器。 */
+  readonly compileRun: HTMLButtonElement;
+  readonly compileStatus: HTMLElement;
+  readonly previewTarget: HTMLElement;
 }
 
 function requireElement(id: string): HTMLElement {
@@ -57,6 +62,14 @@ function requireTextArea(id: string): HTMLTextAreaElement {
   return el;
 }
 
+function requireButton(id: string): HTMLButtonElement {
+  const el: HTMLElement = requireElement(id);
+  if (!(el instanceof HTMLButtonElement)) {
+    throw new Error(`元素 #${id} 必须是 button`);
+  }
+  return el;
+}
+
 function collectElements(): Elements {
   // 列光标现在是 GX 场景节点（.gx-caret），由 wasm 的 caretLeft/caretTop getter
   // 驱动，与点击换算共用同一套字符宽度；前端不再维护 fixed 覆盖层。
@@ -68,6 +81,9 @@ function collectElements(): Elements {
     completion: requireElement("lsp-completion"),
     hover: requireElement("lsp-hover"),
     mobileInput: requireTextArea("mobile-input"),
+    compileRun: requireButton("compile-run"),
+    compileStatus: requireElement("compile-status"),
+    previewTarget: requireElement("preview-target"),
   };
 }
 
@@ -847,6 +863,62 @@ async function instantiateWasm(go: InstanceType<Window["Go"]>): Promise<WebAssem
   return await WebAssembly.instantiateStreaming(response, go.importObject);
 }
 
+/** 浏览器内真实编译器接线：Run 按钮 → compiledGoSource → Worker 编译 → 预览。 */
+function setupCompiler(elements: Elements, api: GoxPlaygroundAPI): void {
+  const client = new CompilerClient();
+  const btn = elements.compileRun;
+  const status = elements.compileStatus;
+  let running = false;
+
+  // 懒初始化 Worker（解压 ~19MB 工具链，首次可能几百 ms~几秒）。
+  // init 是 private，这里用一次 compile("") 触发不现实；改为暴露 warmup。
+  // 简化：首次点按钮时触发编译，状态栏反馈进度。
+  btn.addEventListener("click", (): void => {
+    if (running) return;
+    running = true;
+    btn.disabled = true;
+    status.textContent = "编译中（首次需解压工具链，约几秒）…";
+    // 让出一帧更新状态栏，再开始重活。
+    window.setTimeout((): void => {
+      void (async (): Promise<void> => {
+        try {
+          const raw: string = api.compiledGoSource();
+          const payload: { code?: string; error?: string } = parseJSON<{ code?: string; error?: string }>(raw);
+          if (payload.error !== undefined || payload.code === undefined) {
+            status.textContent = "GX 编译失败: " + (payload.error ?? "未知错误");
+            return;
+          }
+          const t0: number = performance.now();
+          const res = await client.compile(payload.code);
+          const ms: number = +(performance.now() - t0).toFixed(0);
+          if (!res.ok || res.wasm === undefined) {
+            status.textContent = `编译失败 (${ms}ms): ` + (res.error ?? "未知错误");
+            return;
+          }
+          status.textContent = `编译成功 (${ms}ms, ${(res.wasm.length / 1048576).toFixed(1)}MB)，加载预览…`;
+          elements.previewTarget.replaceChildren();
+          await client.runPreview(res.wasm);
+          status.textContent = `✅ 真实编译并运行成功 (${ms}ms) · 完整 Go 语法`;
+        } catch (err) {
+          status.textContent = "错误: " + errorMessage(err);
+        } finally {
+          running = false;
+          btn.disabled = false;
+        }
+      })();
+    }, 0);
+  });
+
+  // 工具链是否内联：据此决定按钮是否可用。
+  if (window.__GX_COMPILER_B64__ === undefined) {
+    status.textContent = "编译器工具链未打包（需运行 build.sh + pack.py）";
+    btn.disabled = true;
+  } else {
+    status.textContent = "就绪 · 点「真实编译」在浏览器内编译当前 GX 源码";
+    btn.disabled = false;
+  }
+}
+
 async function boot(elements: Elements): Promise<void> {
   assertWasmSupport();
   const go = new window.Go();
@@ -864,6 +936,7 @@ async function boot(elements: Elements): Promise<void> {
   });
   renderDiagnostics(api, elements);
   settleCaret(api);
+  setupCompiler(elements, api);
   elements.hint.textContent = "就绪 · 点击代码任意位置定位（含空行） · Ctrl+Z 撤销 / Ctrl+Shift+Z 重做 · Ctrl+Space 补全 · Shift+Alt+F 格式化 · 悬停看符号 · 左侧选示例即运行";
 }
 

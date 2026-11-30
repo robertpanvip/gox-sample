@@ -11,21 +11,23 @@
 package main
 
 import (
-	"time"
+	"encoding/json"
 	"fmt"
-	"strings"
 	"runtime"
+	"strings"
 	"syscall/js"
+	"time"
 
 	gxweb "github.com/robertpanvip/gox-backend-web"
-	"github.com/robertpanvip/gox-playground/ui"
-	"github.com/robertpanvip/gox-playground/ui/interp"
+	"github.com/robertpanvip/gox-core/pkg/compiler"
 	"github.com/robertpanvip/gox-core/pkg/goxlsp"
 	gxapp "github.com/robertpanvip/gox-core/runtime/app"
 	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/runtime/signal"
-	"strconv"
 	"github.com/robertpanvip/gox-core/widgets"
+	"github.com/robertpanvip/gox-playground/ui"
+	"github.com/robertpanvip/gox-playground/ui/interp"
+	"strconv"
 )
 
 // windowFirstLine 收集编辑器窗口首行的行号文本（诊断用）。
@@ -54,6 +56,25 @@ func windowFirstLine(v *gxscene.Instance) string {
 // lsp 是浏览器内的语言服务会话。只跑编译器 + GX 语义规则，不启动 go build，
 // 因此 file:// 双击打开、完全离线也能诊断/补全。
 var lsp = goxlsp.New()
+
+// compiledGoSource 把当前 GX 源码转成「完整可编译的 Go 源码」，供浏览器内
+// Go 编译器（compiler-worker）编译成 js/wasm 真实运行。
+//
+// compiler.CompileScene 的产物已是完整 Go 文件（含 package main + import 块 +
+// view 函数）。这里只需：(1) 在 import 块注入运行壳需要的 gxapp/gxweb；(2) 追加
+// main()：把 view() 挂到 #preview-target 容器渲染。若产物用 gxscene2 别名
+// （占位名遮蔽保护），统一回 gxscene。
+func compiledGoSource() (string, error) {
+	src := ui.EditorText()
+	r, err := compiler.CompileScene("preview.gx", src)
+	if err != nil {
+		return "", err
+	}
+	if r.InvalidGo {
+		return "", fmt.Errorf("GX 源码产出了非法 Go")
+	}
+	return wrapWithRuntimeShell(r.GoSource)
+}
 
 func main() {
 	// 初始主题读 URL ?theme=light（便于分享浅色链接与视觉回归截图）。
@@ -564,6 +585,17 @@ func main() {
 			refreshLSP()
 		}
 		return nil
+	}))
+	// compiledGoSource 返回当前 GX 源码对应的完整可编译 Go 源码（含运行壳），
+	// 供前端编译 Worker 在浏览器内真实编译成 wasm。编译失败返回 JSON {error}.
+	g.Set("compiledGoSource", js.FuncOf(func(this js.Value, args []js.Value) any {
+		code, err := compiledGoSource()
+		if err != nil {
+			b, _ := json.Marshal(map[string]string{"error": err.Error()})
+			return string(b)
+		}
+		b, _ := json.Marshal(map[string]string{"code": code})
+		return string(b)
 	}))
 
 	// ---- 内建 LSP（无服务端） ----

@@ -11,7 +11,7 @@ command -v "$PY" >/dev/null 2>&1 || PY=python
 GOPROXY="${GOPROXY:-https://goproxy.cn,direct}"
 export GOTOOLCHAIN GOPROXY
 
-echo "[0/6] 校验 playground 示例（gox fmt -check + gox build -check 门禁）并生成 app.go..."
+echo "[0/7] 校验 playground 示例（gox fmt -check + gox build -check 门禁）并生成 app.go..."
 # demo 源码真相源在 ../ui/samples/*.gx。必须先过格式化与语义检查，
 # 全部通过后 gen_samples.py 才写入 app.gx 并转译 app.go；任一失败立即中止构建。
 UI_DIR="$(cd "$(dirname "$0")/../ui" && pwd)"
@@ -23,30 +23,54 @@ if [ ! -x "$GOX_BIN" ] && ! command -v "$GOX_BIN" >/dev/null 2>&1; then
 fi
 GOX="$GOX_BIN" "$PY" "$UI_DIR/gen_samples.py"
 
-echo "[1/6] 前端严格类型检查 + 编译（TypeScript 7）..."
+echo "[1/7] 前端严格类型检查 + 编译（TypeScript 7）..."
 if [ ! -x node_modules/.bin/tsc ]; then
-  echo "未找到本地 tsc，先安装依赖（typescript 7.0.2）..."
+  echo "未找到本地 tsc，先安装依赖（typescript 7.0.2 + WASI shim + esbuild）..."
   npm install --no-audit --no-fund
 fi
 node_modules/.bin/tsc --version
 node_modules/.bin/tsc --noEmit   # strict 全套；失败即中止
-node_modules/.bin/tsc            # 产出 dist/main.js
+node_modules/.bin/tsc            # 产出 dist/main.js（类型检查留存）
 
-echo "[2/6] 编译 Go wasm（js/wasm，含内建 LSP）..."
+if [ ! -x node_modules/.bin/esbuild ]; then
+  npm install --no-audit --no-fund
+fi
+# esbuild 打包前端为 IIFE：单文件 HTML 内联进普通 <script>，不能有 import/export。
+node_modules/.bin/esbuild src/main.ts --bundle --format=iife \
+  --outfile=dist/main-bundle.js >/dev/null
+
+echo "[1.5/7] 打包浏览器内编译器 Worker（esbuild 单文件）..."
+mkdir -p dist-worker
+node_modules/.bin/esbuild src/compiler-worker.ts --bundle --format=iife \
+  --outfile=dist-worker/compiler-worker.js >/dev/null
+
+# 浏览器内 Go 编译器工具链（可选）：BUILD_TOOLCHAIN=1 现场构建（较慢），
+# 否则从 release 下载或复用已有 toolchain/。产物不进 git。
+if [ "${BUILD_TOOLCHAIN:-0}" = "1" ]; then
+  echo "[1.6/7] 现场构建浏览器内 Go 编译器工具链（较慢）..."
+  bash build-toolchain.sh
+elif [ ! -f toolchain/compile.wasm ] && [ -n "${TOOLCHAIN_URL:-}" ]; then
+  echo "[1.6/7] 从 release 下载编译器工具链..."
+  mkdir -p toolchain
+  curl -fsSL -o toolchain/toolchain.tar.gz "$TOOLCHAIN_URL" && \
+    tar -xzf toolchain/toolchain.tar.gz -C toolchain && rm -f toolchain/toolchain.tar.gz
+fi
+
+echo "[2/7] 编译 Go wasm（js/wasm，含内建 LSP）..."
 # 内嵌类型层数据（goxlsp 类型诊断/类型感知补全），与 wasm 同工具链生成
 (cd ../../.. && go run ./cmd/gox-stdlib-gen)
 GOOS=js GOARCH=wasm go build -o app.wasm .
 
-echo "[3/6] 拷贝 wasm_exec.js（Go 工具链运行时胶水）..."
+echo "[3/7] 拷贝 wasm_exec.js（Go 工具链运行时胶水）..."
 GOROOT="$(go env GOROOT)"
 cp "$GOROOT/lib/wasm/wasm_exec.js" ./wasm_exec.js
 
-echo "[4/6] 编辑器样式已全部迁入 GX prop（animation/pointer-events/selection/font-family），无需宿主 CSS 同步。"
+echo "[4/7] 编辑器样式已全部迁入 GX prop（animation/pointer-events/selection/font-family），无需宿主 CSS 同步。"
 
-echo "[5/6] 打包单文件 playground.html（file:// 双击即开，无需服务器）..."
+echo "[5/7] 打包单文件 playground.html（file:// 双击即开，无需服务器）..."
 "$PY" pack.py
 
-echo "[6/6] 完成。两种打开方式："
+echo "[7/7] 完成。两种打开方式："
 echo "    A) 直接双击 $(pwd)/playground.html （已内联 wasm，无需服务器）"
 echo "    B) 服务器模式：cd $(pwd) && python3 -m http.server 8080"
 echo "       浏览器打开 http://localhost:8080/index.html"

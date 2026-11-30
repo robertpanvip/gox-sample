@@ -26,19 +26,48 @@ def main() -> None:
 
     wasm_exec = js_block((ROOT / "wasm_exec.js").read_text(encoding="utf-8"),
                          "wasm_exec.js (Go runtime)")
-    main_js = (ROOT / "dist" / "main.js").read_text(encoding="utf-8")
+    # 前端由 esbuild 打包成 IIFE（dist/main-bundle.js），无 import/export，
+    # 可直接内联进普通 <script>。tsc 产物 dist/main.js 仅用于类型检查留存。
+    bundle = ROOT / "dist" / "main-bundle.js"
+    if not bundle.is_file():
+        bundle = ROOT / "dist" / "main.js"
+    main_js = bundle.read_text(encoding="utf-8")
     main_js = re.sub(r"//[#@] sourceMappingURL=.*", "", main_js)
-    # TS 在 verbatimModuleSyntax 下会把纯 type import 编成尾部 `export {}`，
-    # 用于标记 ES 模块。但单文件把它内联进普通 <script>（非 module），
-    # `export` 是非法 token，会导致整段脚本不执行。删掉这个无副作用标记。
-    main_js = re.sub(r"^\s*export\s*\{\s*\}\s*;?\s*$", "", main_js, flags=re.MULTILINE)
-    main_js = js_block(main_js, "dist/main.js (strict TS 7)")
+    main_js = js_block(main_js, "frontend bundle (strict TS 7, IIFE)")
 
     # 先 gzip 再 base64：wasm 从 ~5MB 压到 ~1.4MB，单文件体积大幅下降，
     # 浏览器加载/传输更快；前端用原生 DecompressionStream('gzip') 还原。
     wasm_gz = gzip.compress((ROOT / "app.wasm").read_bytes(), compresslevel=9)
     wasm_b64 = base64.b64encode(wasm_gz).decode("ascii")
     inject = ('<script>window.__GX_PLAYGROUND_WASM_B64__="' + wasm_b64 + '";</script>')
+
+    # 浏览器内 Go 编译器工具链（可选）：由 build-toolchain.sh 生成。
+    # 存在则 gzip+base64 内联，让单文件支持「真实编译」；不存在则前端显示不可用。
+    tool_dir = ROOT / "toolchain"
+    worker_js = ROOT / "dist-worker" / "compiler-worker.js"
+    toolchain_files = [
+        tool_dir / "compile.wasm",
+        tool_dir / "link.wasm",
+        tool_dir / "stdlib.bin",
+        worker_js,
+    ]
+    if all(p.is_file() for p in toolchain_files):
+        def b64gz(path: Path) -> str:
+            return base64.b64encode(gzip.compress(path.read_bytes(), compresslevel=9)).decode("ascii")
+        # worker.js 是文本，直接 base64（前端 TextDecoder 解）；其余 gzip+base64。
+        worker_b64 = base64.b64encode(worker_js.read_bytes()).decode("ascii")
+        tool_obj = (
+            '{'
+            f'"compileWasm":"{b64gz(toolchain_files[0])}",'
+            f'"linkWasm":"{b64gz(toolchain_files[1])}",'
+            f'"stdlib":"{b64gz(toolchain_files[2])}",'
+            f'"workerJs":"{worker_b64}"'
+            '}'
+        )
+        inject += '\n  <script>window.__GX_COMPILER_B64__=' + tool_obj + ';</script>'
+        print("  toolchain inlined (compile+link+stdlib+worker)")
+    else:
+        print("  toolchain not built; skipping in-browser compiler (run build-toolchain.sh)")
 
     html = html.replace("<script src=\"wasm_exec.js\"></script>",
                         "<script>\n" + wasm_exec + "\n</script>")
