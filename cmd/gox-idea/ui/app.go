@@ -79,6 +79,47 @@ func TriggerRun() {
 	}
 }
 
+// ---- DEV 模式：源码编辑后自动热更新预览 ----
+
+// DevMode 标识是否启用 DEV 热更新（装配层按 -dev 启动参数设置）。
+// 状态栏据此显示 [DEV]，用户可随时确认热更新是否生效。
+var DevMode = Signal.New(false)
+
+func SetDevMode(v bool) { Signal.Batch(func() { DevMode(v) }) }
+func IsDevMode() bool   { return DevMode() }
+
+// lastDevErr 去重：DEV 自动重载频率高，同一错误不反复刷终端。
+var lastDevErr string
+
+// TriggerDevRun 由装配层防抖后调用：走与手动 Run 相同的解释链路，
+// 但不打 "Run" 终端标记（避免自动重载污染手动运行的输出分隔）。
+func TriggerDevRun() {
+	if runHandler == nil {
+		return
+	}
+	Signal.Batch(func() { RunningSig(true) })
+	runHandler()
+}
+
+// SetRunSoftError 用于 DEV 自动重载：解释失败时保留上一次成功的预览实例，
+// 只更新错误状态。这样打字中途的语法残缺不会把预览清空、也不会让画面闪回
+// 预编译 demo—— Until 下一次合法源码到来才替换。
+func SetRunSoftError(err string) {
+	if err == "" {
+		return
+	}
+	runErr = err
+	if err != lastDevErr {
+		terminalState.Println("✗ [DEV] " + err + "（保留上次预览）")
+		lastDevErr = err
+	}
+	Signal.Batch(func() { RunningSig(false) })
+}
+
+func ClearDevError() {
+	lastDevErr = ""
+}
+
 // SetRunResult 由装配层在解释完成后调用；inst=nil 表示回落到预编译 demo。
 func SetRunResult(inst *gxscene.Instance, err string) {
 	runInstance = inst
@@ -94,8 +135,15 @@ func SetRunResult(inst *gxscene.Instance, err string) {
 
 // RunInfo 返回运行状态文本（给状态栏展示）。
 func RunInfo() string {
+	prefix := ""
+	if DevMode() {
+		prefix = "[DEV 热更新] "
+	}
 	if runErr != "" {
-		return "运行错误: " + runErr
+		return prefix + "运行错误: " + runErr
+	}
+	if DevMode() {
+		return prefix + "编辑即预览 · 改代码自动刷新"
 	}
 	if runInstance != nil {
 		return "已运行 · 解释执行当前源码"
@@ -258,6 +306,35 @@ func CloseTab(name string) {
 		activeTabName("")
 		EditorSetText("")
 	}
+}
+
+// ActiveTabDiskPath 当前激活标签对应的磁盘文件路径；示例/未关联文件返回空。
+// DEV 文件监听据此决定要盯住哪个文件。
+func ActiveTabDiskPath() string {
+	name := activeTabName()
+	if name == "" {
+		return ""
+	}
+	return tabPaths[name]
+}
+
+// ApplyExternalEdit 外部编辑器改动了磁盘文件：若该文件正是当前激活标签，
+// 把新内容灌入编辑器内存（同时更新 tabSources，避免切走再切回被旧缓存覆盖），
+// 返回是否实际应用。内容无变化返回 false，避免文件监听的空转触发热更新。
+// 注意：调用方须在 UI 线程（经 win.Post）调用——内部会写 signal。
+func ApplyExternalEdit(path string, content string) bool {
+	name := activeTabName()
+	if name == "" || tabPaths[name] != path {
+		return false
+	}
+	if EditorText() == content {
+		return false
+	}
+	tabSources[name] = content
+	Signal.Batch(func() {
+		EditorSetText(content)
+	})
+	return true
 }
 
 func CloseAllTabs() {

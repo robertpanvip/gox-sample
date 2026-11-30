@@ -52,6 +52,12 @@ type ideBridge struct {
 	clickX     float32
 	clickY     float32
 	clickCount int
+
+	// DEV 热更新：源码变化后防抖自动重跑（解释+重建预览，不重新 build）。
+	devMode        bool
+	devArmed       bool
+	devLastSrc     string
+	devReloadTimer *time.Timer
 }
 
 // dispatch 实现 rb.Window.SetDispatcher 的回调签名，在 Host 事件泵内同步调用。
@@ -84,6 +90,34 @@ func (b *ideBridge) dispatch(ev rb.InputEvent) {
 	if b.app != nil {
 		b.app.FlushInteractive()
 	}
+
+	// DEV 热更新：源码文本变化（覆盖键入/IME/粘贴/撤销/退格等全部编辑路径）
+	// 防抖后自动重跑解释。首帧把当前源码作为基线，避免一进 DEV 就误触发。
+	if b.devMode {
+		src := ui.EditorText()
+		if !b.devArmed {
+			b.devArmed = true
+			b.devLastSrc = src
+		} else if src != b.devLastSrc {
+			b.devLastSrc = src
+			b.scheduleDevReload()
+		}
+	}
+}
+
+// scheduleDevReload 防抖调度 DEV 热更新。定时器回调经 win.Post 回到 UI 线程，
+// 保证解释与 app.Render 的线程亲和（与手动 Run 同一条链路）。
+// 连续编辑只会在停手 350ms 后触发一次，避免每敲一个键就重建整棵树。
+func (b *ideBridge) scheduleDevReload() {
+	if !b.devMode || b.win == nil {
+		return
+	}
+	if b.devReloadTimer != nil {
+		b.devReloadTimer.Stop()
+	}
+	b.devReloadTimer = time.AfterFunc(350*time.Millisecond, func() {
+		_ = b.win.Post(func() { ui.TriggerDevRun() })
+	})
 }
 
 // ---- 鼠标 ----

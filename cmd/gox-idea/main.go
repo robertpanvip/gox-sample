@@ -35,6 +35,7 @@ func main() {
 	flag.BoolVar(&offscreen, "offscreen", false, "以 Offscreen 模式运行（无显示器，输出截图与诊断）")
 	flag.BoolVar(&gpuMode, "gpu", false, "Offscreen 用 GPU 离屏（默认 CPU 光栅）")
 	flag.StringVar(&outDir, "out", ".", "Offscreen 输出目录")
+	devFlag := flag.Bool("dev", false, "DEV 热更新：编辑 GX 源码或外部改文件后自动解释刷新预览（无需重新 build）")
 	flag.Parse()
 
 	// 若指定了目录，规整为绝对路径并注入文件读取回调；否则走示例库。
@@ -78,6 +79,12 @@ func main() {
 	bridge := &ideBridge{app: app} // app 实现窄接口 gxAppIface
 	bridge.win = handle.WindowOf(app).(*rb.Window)
 	bridge.win.SetDispatcher(bridge.dispatch)
+
+	// DEV 模式：打开热更新开关；状态栏显示 [DEV] 让用户确认生效。
+	if *devFlag {
+		bridge.devMode = true
+		ui.SetDevMode(true)
+	}
 
 	// GUI 端到端测试钩子：设置 GOX_IDEA_STATE_FILE 后，每 100ms 把 UI 状态
 	// 快照写到指定文件，供脚本在真实鼠标/键盘操作后硬断言（拖动分隔条、
@@ -159,11 +166,18 @@ func main() {
 	ui.SetWideWidth(wide)
 
 	// 桌面端 Run 与网页端同源：解释当前编辑器源码生成场景树，替换预览后重渲染。
+	// DEV 模式下解释失败走软失败（保留上次预览，不闪回预编译 demo），
+	// 且打印去重——打字途中的语法残缺不刷屏。
 	ui.SetRunHandler(func() {
 		res, err := interp.Interpret(ui.EditorText())
 		if err != nil {
-			ui.SetRunResult(nil, err.Error())
+			if ui.IsDevMode() {
+				ui.SetRunSoftError(err.Error())
+			} else {
+				ui.SetRunResult(nil, err.Error())
+			}
 		} else {
+			ui.ClearDevError()
 			ui.SetRunResult(res.Instance, "")
 		}
 		if rerr := app.Render(func() any { return ui.Playground() }); rerr != nil {
@@ -199,6 +213,50 @@ func main() {
 			})
 		}
 	}()
+
+	// DEV 文件监听：外部文本编辑器改了当前 .gx 文件也自动刷新预览。
+	// 后台每 300ms 读一次当前标签的磁盘文件，与上次快照比对；仅在内容真的
+	// 变化时 Post 回 UI 线程灌入编辑器并触发热更新。
+	// 与内部编辑的区分：内部编辑改的是编辑器内存/编辑器文本，磁盘快照此时
+	// 不变（未落盘），轮询不会误触发；外部改动才会让磁盘快照变化。
+	if *devFlag {
+		go func() {
+			ticker := time.NewTicker(300 * time.Millisecond)
+			defer ticker.Stop()
+			lastPath := ""
+			lastContent := ""
+			for range ticker.C {
+				path := ui.ActiveTabDiskPath()
+				if path == "" { // 示例/未关联文件：无磁盘可监听
+					lastPath, lastContent = "", ""
+					continue
+				}
+				b, err := os.ReadFile(path)
+				if err != nil {
+					continue
+				}
+				content := string(b)
+				if path == lastPath && content == lastContent {
+					continue // 无变化，空转跳过
+				}
+				// 路径切换时只更新基线，不灌入（切标签由 SwitchTab 自己处理编辑器内容）。
+				if path != lastPath {
+					lastPath, lastContent = path, content
+					continue
+				}
+				lastContent = content
+				captured := content
+				_ = bridge.win.Post(func() {
+					if ui.ApplyExternalEdit(path, captured) {
+						// 同步 bridge 的源码基线，避免这次外部灌入被 dispatch 误判为内部编辑。
+						bridge.devArmed = true
+						bridge.devLastSrc = captured
+						bridge.scheduleDevReload()
+					}
+				})
+			}
+		}()
+	}
 
 	// 同一份 GX 场景树：桌面与网页唯一的差别只在后端装配。
 	if err := app.Render(func() any { return ui.Playground() }); err != nil {
