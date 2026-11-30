@@ -138,6 +138,38 @@ var diagText = ""
 pub func SetDiagText(s string) { diagText = s }
 pub func DiagText() string      { return diagText }
 
+// ---- 诊断弹窗（Android 真机点"诊断"按钮弹出 GPU/V2 探测详情）----
+// 装配层注入取诊断文本的回调（返回多行字符串），点击按钮时拉取并弹窗。
+// 桌面/Web 不注入回调，按钮点了也没内容——零视觉影响。
+var diagModalText = ""
+// 注意必须用 sig 声明：普通 var 在 Signal.batch 里赋值不会触发响应式更新，
+// Modal 的 OpBranch 挂载依赖 open 信号翻转后重求值——曾因写成普通 var 导致
+// 真机上"诊断按钮点不动"（状态翻了但 UI 永远不更新）。
+pub sig diagModalOpen = false
+var diagHandler func() string  // 装配层注入：返回完整诊断串
+pub func SetDiagHandler(fn func() string) { diagHandler = fn }
+var copyHandler func(string) error  // 装配层注入：把文本复制到系统剪贴板（Android）
+pub func SetCopyHandler(fn func(string) error) { copyHandler = fn }
+pub sig diagCopied = false  // 复制成功反馈（"已复制"提示）
+pub func CopyDiag() {
+    err := error(nil)
+    if copyHandler != nil {
+        err = copyHandler(diagModalText)
+    }
+    diagCopied = (err == nil)
+    Signal.batch(func() { diagCopied = diagCopied })
+}
+pub func ToggleDiagModal() {
+    if !diagModalOpen && diagHandler != nil {
+        diagModalText = diagHandler()
+    }
+    Signal.batch(func() {
+        diagModalOpen = !diagModalOpen
+    })
+}
+pub func DiagModalText() string { return diagModalText }
+pub func SetDiagModalOpen(v bool) { Signal.batch(func() { diagModalOpen = v }) }
+
 // ---- 虚拟键盘（触屏端）----
 // Android 等无物理键盘的平台由装配层置 true，紧凑布局底部渲染 KeyboardBar。
 // 按键点击走与桌面键盘回调同一组 Editor* 命令——编辑逻辑零平台差异。
@@ -344,12 +376,19 @@ func toolButton(label string, icon string, variant string, action string, fn fun
     </div>
 }
 
+// diagButton 仅 Android 装配层注入了 diagHandler 时显示。
+func diagButton() *gxscene.Instance {
+    if diagHandler == nil { return <div/> }
+    return toolButton("诊断", "info", "secondary", "diag", ToggleDiagModal)
+}
+
 func toolbar() *gxscene.Instance {
     return <div style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
         {toolButton("上一个", "chevron-left", "secondary", "prev", prevSample)}
         {toolButton("下一个", "chevron-right", "secondary", "next", nextSample)}
         {toolButton("运行", "play", "primary", "run", TriggerRun)}
         {toolButton("主题", "moon", "secondary", "theme", ToggleTheme)}
+        {diagButton()}
         {widgets.Text(gxscene.Props{"value": EditorStatus(), "size": widgets.FontFootnote, "tone": "muted"})}
     </div>
 }
@@ -358,10 +397,44 @@ func toolbar() *gxscene.Instance {
 // 断点：>=1024 桌面三列（示例 / 编辑器 / 预览）；720-1023 收缩两列；
 // <720 竖屏紧凑单列（示例 / 工具栏 / 编辑器 / 预览 / 虚拟键盘）。
 pub func Playground() *gxscene.Instance {
+    var body *gxscene.Instance
     if ViewportW() < 720 {
-        return playgroundCompact()
+        body = playgroundCompact()
+    } else {
+        body = playgroundFull()
     }
-    return playgroundFull()
+    // 诊断 Modal 用浮层协议脱离 flex 流，挂在哪都不影响布局；仅注入了
+    // diagHandler（Android）时挂载，桌面/Web 零视觉影响。
+    if diagHandler == nil { return body }
+    return <div style={{ width: "100%", height: "100%" }}>
+        {body}
+        {diagModal()}
+    </div>
+}
+
+// diagModal 诊断弹窗：受控开关 + 多行等宽文本（preWrap 保留换行）。
+func diagModal() *gxscene.Instance {
+    return widgets.Modal(gxscene.Props{
+        "open": func() bool { return diagModalOpen },
+        "onOpenChange": SetDiagModalOpen,
+        "title": func() any { return "GPU / 渲染诊断" },
+        "width": "560",
+        "content": func() any {
+            return <div style={{ whiteSpace: "pre-wrap", fontFamily: "monospace", fontSize: "12", lineHeight: "18px", maxHeight: "420", overflow: "auto", color: widgets.ThemeText }}>
+                {DiagModalText()}
+            </div>
+        },
+        "actions": func() any {
+            label := "一键复制诊断"
+            if DiagCopied() { label = "已复制 ✓" }
+            return widgets.Button(gxscene.Props{
+                "label": label,
+                "variant": "primary",
+                "width": "140",
+                "onClick": gxscene.Handler(func(e gxscene.EventContext) { CopyDiag() }),
+            })
+        },
+    })
 }
 
 // playgroundFull 桌面/平板布局：原三列结构，根尺寸由视口驱动。
@@ -473,6 +546,7 @@ pub func playgroundCompact() *gxscene.Instance {
             {toolButton("下一个 ›", "chevron-right", "secondary", "next", nextSample)}
             {toolButton("运行", "play", "primary", "run", TriggerRun)}
             {toolButton("主题", "moon", "secondary", "theme", ToggleTheme)}
+            {diagButton()}
         </div>
         <div style={{ flexDirection: "column", gap: 6, padding: "4 12", height: 132 }}>
             <div
