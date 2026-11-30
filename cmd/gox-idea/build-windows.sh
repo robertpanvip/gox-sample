@@ -8,7 +8,11 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
  IDEA_DIR="$REPO_ROOT/cmd/gox-idea"
 
-echo "[1/4] 编译 Windows 版 yoga 静态库..."
+echo "[1/5] 从 release 下载 Windows 版 Rust 后端静态库..."
+# libgxbackend_rust 由 CI 预编译发布到 rust-prebuilt release；本地不再 cargo build。
+FORCE=1 "$REPO_ROOT/scripts/fetch-rust-backend.sh"
+
+echo "[2/5] 编译 Windows 版 yoga 静态库..."
 if [ ! -f /tmp/yoga-main/yoga/YGNodeLayout.h ]; then
   git clone --depth 1 https://github.com/facebook/yoga.git /tmp/yoga-main
 fi
@@ -23,7 +27,7 @@ NM="$(command -v nm)"
 "$NM" /tmp/yoga-win/libyogacore.a | grep -q "T YGNodeLayoutGetRawWidth" \
   || { echo "yoga 库缺 YGNodeLayoutGetRawWidth"; exit 1; }
 
-echo "[2/4] 组装 yoga 绑定副本并临时挂 replace..."
+echo "[3/5] 组装 yoga 绑定副本并临时挂 replace..."
 BIND_SRC="$(go env GOMODCACHE)/github.com/ahati/yoga-go-binding@v0.1.0"
 if command -v cygpath >/dev/null 2>&1; then
   BIND_SRC="$(cygpath -u "$(dirname "$BIND_SRC")")/yoga-go-binding@v0.1.0"
@@ -45,12 +49,20 @@ restore() { cp /tmp/gox-idea-go.mod.bak go.mod; rm -rf "$IDEA_DIR/tmp/yoga-win-b
 trap restore EXIT
 echo "replace github.com/ahati/yoga-go-binding => ./tmp/yoga-win-binding" >> go.mod
 
-echo "[3/4] 编译 gox-idea.exe（GUI 子系统 + 全静态）..."
+echo "[4/6] 编译 gox-idea.exe（GUI 子系统 + 全静态）..."
+# -s -w：去符号表 + DWARF，Rust 库的 .debug_* 段约 8MB，去掉对运行零影响。
 CGO_ENABLED=1 GOOS=windows GOARCH=amd64 \
   CC="$(command -v gcc)" CXX="$(command -v g++)" \
-  go build -ldflags "-H windowsgui -extldflags -static" -o gox-idea.exe .
+  go build -ldflags "-s -w -H windowsgui -extldflags -static" -o gox-idea.exe .
 
-echo "[4/4] 自检..."
+echo "[5/6] 可选：UPX 压缩（有 upx 时启用，约省 57%）..."
+if command -v upx >/dev/null 2>&1; then
+  upx -9 -q gox-idea.exe || echo "UPX 压缩失败，保留未压缩 exe"
+else
+  echo "未找到 upx，跳过压缩（exe 仍可用，只是体积大）"
+fi
+
+echo "[6/6] 自检..."
 OBJDUMP="$(command -v objdump)"
 "$OBJDUMP" -p gox-idea.exe | grep "DLL Name" | sort -u || true
 ls -la gox-idea.exe

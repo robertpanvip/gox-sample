@@ -8,7 +8,12 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
-echo "[1/5] 从源码编译 Windows 版 yoga 静态库..."
+echo "[1/6] 从 release 下载 Windows 版 Rust 后端静态库..."
+# libgxbackend_rust 由 CI 预编译发布到 rust-prebuilt release；本地不再 cargo build。
+# 若改了 Rust 源码，需先重新发布 release 再 FORCE=1 运行本脚本。
+FORCE=1 "$REPO_ROOT/scripts/fetch-rust-backend.sh"
+
+echo "[2/6] 从源码编译 Windows 版 yoga 静态库..."
 # yoga-go-binding 模块只带 Linux ELF 版 libyogacore.a，Windows 链接不了；
 # 且其头文件对齐 yoga main 分支（比 3.2.1 多 YGNodeLayoutGetRawWidth 等 API）。
 if [ ! -f /tmp/yoga-main/yoga/YGNodeLayout.h ]; then
@@ -27,7 +32,7 @@ ar rcs /tmp/yoga-win/libyogacore.a $(find yoga -name '*.o')
 "$NM" /tmp/yoga-win/libyogacore.a | grep -q "T YGNodeLayoutGetRawWidth" \
   || { echo "yoga 库缺 YGNodeLayoutGetRawWidth，头文件与源码分支不匹配"; exit 1; }
 
-echo "[2/5] 组装本地 yoga 绑定副本并挂 replace..."
+echo "[3/6] 组装本地 yoga 绑定副本并挂 replace..."
 BIND_SRC="$(go env GOMODCACHE)/github.com/ahati/yoga-go-binding@v0.1.0"
 # MSYS2 下 go 输出 Windows 风格路径（C:\...），转成 msys2 可用的 /c/... 形式。
 if command -v cygpath >/dev/null 2>&1; then
@@ -45,20 +50,29 @@ restore() { cp /tmp/go.mod.ci-backup go.mod; }
 trap restore EXIT
 echo "replace github.com/ahati/yoga-go-binding => /tmp/yoga-win-binding" >> go.mod
 
-echo "[3/5] 构建 gox 编译器并转译示例..."
+echo "[4/6] 构建 gox 编译器并转译示例..."
 (cd "$REPO_ROOT" && go build -o /tmp/gox-win ./cmd/gox)
 
-echo "[4/5] 交叉链接 Windows exe（GUI 子系统 + 全静态）..."
+echo "[5/7] 交叉链接 Windows exe（GUI 子系统 + 全静态）..."
 # -H windowsgui：免控制台黑窗；-extldflags -static：内联 libstdc++/libgcc，
 # 不依赖 libstdc++-6.dll（Windows 系统不带）。两个参数缺一不可。
+# -s -w：去符号表 + DWARF 调试信息。Rust 静态库里的 .debug_* 段会被链接进
+#   exe，实测约 8MB；不加则 exe 25MB，加了降到 13.7MB，对运行零影响。
 cd "$REPO_ROOT"
 CGO_ENABLED=1 GOOS=windows GOARCH=amd64 \
   CC="$(command -v x86_64-w64-mingw32-gcc || command -v gcc)" \
   CXX="$(command -v x86_64-w64-mingw32-g++ || command -v g++)" \
-  go build -ldflags "-H windowsgui -extldflags -static" \
+  go build -ldflags "-s -w -H windowsgui -extldflags -static" \
   -o GX-Playground.exe ./examples/playground/desktop
 
-echo "[5/5] 自检：依赖必须只剩 Windows 系统 DLL..."
+echo "[6/7] 可选：UPX 压缩（有 upx 时启用，13.7MB → 5.8MB）..."
+if command -v upx >/dev/null 2>&1; then
+  upx -9 -q GX-Playground.exe || echo "UPX 压缩失败，保留未压缩 exe"
+else
+  echo "未找到 upx，跳过压缩（exe 仍可用，只是体积大）"
+fi
+
+echo "[7/7] 自检：依赖必须只剩 Windows 系统 DLL..."
 "$OBJDUMP" -p GX-Playground.exe | grep "DLL Name" | sort -u
 ls -la GX-Playground.exe
 echo "构建完成：$REPO_ROOT/GX-Playground.exe"
