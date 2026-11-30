@@ -119,6 +119,14 @@ go run ./cmd/gox-idea -offscreen -gpu -out ./_offscreen
   有效性经缺陷注入验证：移除 `SetText/Home` 归零且禁用光标跟随回滚后，该断言确实变红
   （说明归零由「显式归零 + 光标跟随 effect」两道保险共同保证）。
 
+**剧本式多步场景**（`cmd/gox-idea/scenario_probe_test.go`，`TestScenarioCodeScroll`）：
+按「正常操作流程」编写，把【每一步操作】和【这步后页面应出现的结构】都写进用例，
+组合成一条完整操作流（初始 → 设长文档 → 滚10行 → 再滚40行 → 滚动中切到另一个长文档
+→ 再滚 → 滚回顶）。页面结构从真实快照提取并逐步断言：gutter 精确行号序列、状态栏行数、
+面包屑、标签、内部 scrollTop。任何一步不符即失败。重点覆盖滚动，尤其「滚动中切换」（步骤5）：
+目标特意用长文档避免短文档 `maxScroll=0` 夹紧掩盖缺陷。两轮缺陷注入均被抓出——
+破坏滚动归零 → 步骤5 scrollTop 残留 1100；状态栏改回静态值 → 步骤2-7 全是陈旧行数。
+
 跨两个 app 的交互断言都遵循同一原则：**只验因果与内容，不被无关 UI 状态误伤，
 但也不把真实缺陷当"无关状态"忽略掉**。下面就是一个反例——严格断言抓出的真实 bug：
 
@@ -131,6 +139,13 @@ go run ./cmd/gox-idea -offscreen -gpu -out ./_offscreen
 >
 > 教训：`gx-anchor-id` 这类运行时计数器可以正当地从 Golden 忽略；但 `color` 反映的是
 > 真实渲染状态，跨会话不一致必须先查根因，绝不能一键忽略了事。
+
+> **状态栏/面包屑行数陈旧（已修复）**：`TestScenarioCodeScroll` 步骤2 期望状态栏从
+> `11 lines` 变成 `124 lines`，实测不变。根因：`widgets.Text` 的 `value` 经 `gxscene.Get`
+> 读取，而 `Prop` 只认 `func() any` 为响应式 getter；`app.go` 里 `EditorStatus()`、
+> `breadcrumbText()`、`terminalLines()` 等传的是**静态 string**（build 时求值一次即固定），
+> 所以设长文档、切换文件后这些文本永远停在初始值。改为 `func() any { return ... }` 包裹后，
+> 状态栏/面包屑/终端行数都随真实 state 更新。缺陷注入验证过：改回静态值，剧本步骤2-7 全红。
 
 要点：
 - **真实 app 树无稳定身份**（无 gx-name、节点 ID 全局递增、`gx-anchor-id` 是运行时 popover 计数器），

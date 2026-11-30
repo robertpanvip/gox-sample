@@ -326,7 +326,7 @@ func TerminalView() *gxscene.Instance {
 	return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 0}, gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 1}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 2}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 3}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 4}, gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 5}, gxscene.Op{Code: gxscene.OpClose}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 6}, gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpEvent, Key: "onClick", Slot: 7}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "testid", Slot: 8}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 9}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 10}, gxscene.Op{Code: gxscene.OpClose}, gxscene.Op{Code: gxscene.OpClose}, gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 11}, gxscene.Op{Code: gxscene.OpBranch, Slot: 12}, gxscene.Op{Code: gxscene.OpClose}, gxscene.Op{Code: gxscene.OpClose}}, N: 13}, func() any { return gxscene.Style{FlexDirection: "column", Gap: "0", Overflow: "hidden"} }, func() any {
 		return gxscene.Style{FlexDirection: "row", Gap: "16", AlignItems: "center", Padding: "4 12", Background: panelBg()}
 	}, func() any { return bottomTabItem("Terminal") }, func() any { return bottomTabItem("Run") }, func() any { return bottomTabItem("Problems") }, func() any { return gxscene.Style{FlexGrow: "1"} }, func() any {
-		return widgets.Text(gxscene.Props{"value": terminalLines(), "size": termTabSize, "tone": "muted"})
+		return widgets.Text(gxscene.Props{"value": func() any { return terminalLines() }, "size": termTabSize, "tone": "muted"})
 	}, func() any { return func() { ToggleTerminal() } }, func() any { return "tb-bottom-close" }, func() any {
 		return gxscene.Style{Width: "20", Height: "20", AlignItems: "center", JustifyContent: "center", BorderRadius: widgets.RadiusSmall, Cursor: "pointer", Hover: &gxscene.Style{Background: widgets.UseToken("panelalt")()}}
 	}, func() any { return widgets.Icon(gxscene.Props{"name": "close", "size": 12, "tone": "muted"}) }, func() any {
@@ -338,11 +338,11 @@ func TerminalView() *gxscene.Instance {
 		return 1
 	}, func() *gxscene.Instance {
 		return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{gxscene.Op{Code: gxscene.OpElem, Arg: "#frag"}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 0}, gxscene.Op{Code: gxscene.OpClose}}, N: 1}, func() any {
-			return widgets.Text(gxscene.Props{"value": problemsText(), "size": termTabSize, "tone": "muted"})
+			return widgets.Text(gxscene.Props{"value": func() any { return problemsText() }, "size": termTabSize, "tone": "muted"})
 		})
 	}, func() *gxscene.Instance {
 		return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{gxscene.Op{Code: gxscene.OpElem, Arg: "#frag"}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 0}, gxscene.Op{Code: gxscene.OpClose}}, N: 1}, func() any {
-			return widgets.Text(gxscene.Props{"value": terminalText(), "size": termTabSize, "tone": "muted"})
+			return widgets.Text(gxscene.Props{"value": func() any { return terminalText() }, "size": termTabSize, "tone": "muted"})
 		})
 	}))
 }
@@ -1225,7 +1225,7 @@ func ideToolbar() *gxscene.Instance {
 	return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 0}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 1}, gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 2}, gxscene.Op{Code: gxscene.OpClose}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 3}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 4}, gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 5}, gxscene.Op{Code: gxscene.OpClose}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 6}, gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 7}, gxscene.Op{Code: gxscene.OpClose}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 8}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 9}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 10}, gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 11}, gxscene.Op{Code: gxscene.OpClose}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 12}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 13}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 14}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 15}, gxscene.Op{Code: gxscene.OpClose}}, N: 16}, func() any {
 		return gxscene.Style{FlexDirection: "row", AlignItems: "center", Gap: "6", Height: "36", Padding: "0 10", Background: chromeBg(), BorderWidth: widgets.HairlineWidth, Border: borderColor()}
 	}, func() any { return projectChip() }, func() any { return gxscene.Style{Width: "1", Height: "18", Background: borderColor()} }, func() any { return iconButton("chevron-left", PrevSample) }, func() any { return iconButton("chevron-right", NextSample) }, func() any { return gxscene.Style{FlexGrow: "1"} }, func() any {
-		return widgets.Text(gxscene.Props{"value": breadcrumbText(), "size": widgets.FontFootnote, "tone": "muted"})
+		return widgets.Text(gxscene.Props{"value": func() any { return breadcrumbText() }, "size": widgets.FontFootnote, "tone": "muted"})
 	}, func() any { return gxscene.Style{Width: "10"} }, func() any { return runConfigChip() }, func() any { return runButton() }, func() any { return iconButton("refresh", TriggerRun) }, func() any { return gxscene.Style{Width: "1", Height: "18", Background: borderColor()} }, func() any { return iconButton("panel", ToggleTerminal) }, func() any { return iconButton("search", ideNoop) }, func() any { return iconButton("moon", ToggleTheme) }, func() any { return iconButton("cog", ideNoop) })
 }
 
@@ -1322,7 +1322,7 @@ func statusBar() *gxscene.Instance {
 	}, func() any {
 		return widgets.Text(gxscene.Props{"value": notifText(), "size": widgets.FontFootnote, "tone": "muted"})
 	}, func() any { return gxscene.Style{FlexGrow: "1"} }, func() any {
-		return widgets.Text(gxscene.Props{"value": EditorStatus(), "size": widgets.FontFootnote, "tone": "muted"})
+		return widgets.Text(gxscene.Props{"value": func() any { return EditorStatus() }, "size": widgets.FontFootnote, "tone": "muted"})
 	}, func() any {
 		return widgets.Text(gxscene.Props{"value": "Spaces: 4", "size": widgets.FontFootnote, "tone": "muted"})
 	}, func() any {
