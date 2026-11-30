@@ -3,9 +3,9 @@
 #
 # 在无显示器/CI 环境跑真实 GX 应用（desktop-demo / gox-idea）的
 # CPU + GPU 两种离屏模式。与旧版「只检查 PNG 文件存在」不同，本版：
-#   1. 跑 gox-idea 的 probe 断言套件（文本锚点 / 布局 / Trace 文字绘制 /
-#      固定时钟 Golden Diff / CPU-GPU 文本一致性）——真正能抓住丢字、
-#      节点缺失、布局崩溃、非确定性；
+#   1. 跑 gox-idea 与 desktop-demo 两个真实 app 的 probe 断言套件（文本锚点 /
+#      布局 / Trace 文字绘制 / 固定时钟 Golden Diff / CPU-GPU 文本一致性）——
+#      真正能抓住丢字、节点缺失、布局崩溃、非确定性；
 #   2. 仍产出截图与结构化诊断供人工查看；
 #   3. CPU 与 GPU 分别报告，无 GPU adapter 时 GPU 明确 skip（不回退 CPU）。
 #
@@ -30,20 +30,26 @@ record() { # app mode status detail
 }
 
 # ---- 1. 真实 app 的 probe 断言套件（核心判据）----
-log "=== probe 断言套件（真实 gox-idea app）==="
-TEST_LOG="$OUT/probe-assertions.log"
-(cd "$ROOT" && XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
-   go test ./cmd/gox-idea/ -run 'TestIdeaOffscreen' -v -count=1) > "$TEST_LOG" 2>&1
-TEST_RC=$?
-PASS_N="$(grep -c '^--- PASS' "$TEST_LOG")"
-if [[ $TEST_RC -eq 0 ]]; then
-  record gox-idea probe-assertions PASS "all ${PASS_N} cases passed"
-  log "PASS probe 断言套件 (${PASS_N} 用例)"
-else
-  record gox-idea probe-assertions FAIL "$(grep '^--- FAIL' "$TEST_LOG" | head -3 | tr '\n' ' ')"
-  log "FAIL probe 断言套件，失败项："
-  grep '^--- FAIL\|offscreen_probe_test.go:' "$TEST_LOG" | head -20
-fi
+run_assert_suite() { # app pkg test-regex
+  local app="$1" pkg="$2" regex="$3"
+  local logfile="$OUT/probe-assertions-$app.log"
+  log "=== probe 断言套件（真实 $app app）==="
+  (cd "$ROOT" && XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+     go test "$pkg" -run "$regex" -v -count=1) > "$logfile" 2>&1
+  local rc=$?
+  local pass_n
+  pass_n="$(grep -c '^--- PASS' "$logfile")"
+  if [[ $rc -eq 0 ]]; then
+    record "$app" probe-assertions PASS "all ${pass_n} cases passed"
+    log "PASS $app probe 断言套件 (${pass_n} 用例)"
+  else
+    record "$app" probe-assertions FAIL "$(grep '^--- FAIL' "$logfile" | head -3 | tr '\n' ' ')"
+    log "FAIL $app probe 断言套件，失败项："
+    grep '^--- FAIL\|offscreen_probe_test.go:' "$logfile" | head -20
+  fi
+}
+run_assert_suite gox-idea      ./cmd/gox-idea/         'TestIdeaOffscreen'
+run_assert_suite desktop-demo  ./examples/desktop-demo/ 'TestPulseOffscreen'
 
 # ---- 2. 保留截图产物（供人工查看 + 与旧报告兼容）----
 log "=== 离屏截图产物 ==="

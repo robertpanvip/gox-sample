@@ -25,36 +25,17 @@ func Brand(props gxscene.Props) *gxscene.Instance {
 	return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpAttr, Arg: "column", Key: "flex-direction"}, gxscene.Op{Code: gxscene.OpAttr, Arg: "6", Key: "gap"}, gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpAttr, Arg: "#eef3fb", Key: "color"}, gxscene.Op{Code: gxscene.OpAttr, Arg: "30", Key: "font-size"}, gxscene.Op{Code: gxscene.OpAttr, Arg: "bold", Key: "weight"}, gxscene.Op{Code: gxscene.OpChildText, Arg: "PULSE"}, gxscene.Op{Code: gxscene.OpClose}, gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpAttr, Arg: "#6b7a94", Key: "color"}, gxscene.Op{Code: gxscene.OpAttr, Arg: "13", Key: "font-size"}, gxscene.Op{Code: gxscene.OpChildText, Arg: "Real-time signal dashboard · widgets"}, gxscene.Op{Code: gxscene.OpClose}, gxscene.Op{Code: gxscene.OpClose}}, N: 0})
 }
 
-func main() {
-	// Offscreen 模式：无显示器下用 Skia CPU 离屏渲染真实场景树，产出截图+
-	// 节点树+布局+Render Trace。走完整 gxapp 生命周期，与桌面模式同一份 build。
-	offscreen := flag.Bool("offscreen", false, "以 Offscreen 模式运行（无显示器，输出截图与诊断）")
-	outDir := flag.String("out", ".", "Offscreen 输出目录")
-	flag.Parse()
-
-	var count = signal.New(42)
-	var name = signal.New("operator")
+// newPulseApp 构造 PULSE 看板的 signal 与 build，供桌面运行与离屏测试共用同一份真实场景树。
+// count/name 以返回值暴露，桌面模式的数据流 goroutine 仍可写 signal。
+func newPulseApp() (build func() any, count signal.Signal[int], name signal.Signal[string]) {
+	count = signal.New(42)
+	name = signal.New("operator")
 	doubled := signal.Computed(func() int { return count() * 2 })
 	loadPct := signal.Computed(func() int { return (count() % 50) * 2 })
 
-	// 模拟实时数据流：每 1.4 秒 +1。Offscreen 下不启动，保证截图可重复。
-	if !*offscreen {
-		go func() {
-			for {
-				time.Sleep(1400 * time.Millisecond)
-				count(count() + 1)
-			}
-		}()
-	}
-
-	// V2 后端装配（阶段 4 切换）：Rust 渲染 + winit 窗口，替代原 GLFW+Skia glwindow。
-	// V2 接入层装配：gx.use(Backend) → Use(接口值) + 逐窗 Render；后端按
-	// gxapp.Backend 接口形状注入，核心零依赖具体后端。
-	handle := gxapp.Use(rb.NewBackend())
-
 	// 紧凑单行规避 GX 编译器跨行缩进边界；signal 写用 () 显式读。
 	// 所有按钮/卡片/徽章/进度条/输入框均来自后端预制 widgets 库——JSX 只描述语义。
-	build := func() any {
+	build = func() any {
 		return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpAttr, Arg: "#0b1020", Key: "bg"}, gxscene.Op{Code: gxscene.OpAttr, Arg: "640", Key: "height"}, gxscene.Op{Code: gxscene.OpAttr, Arg: "28", Key: "padding"}, gxscene.Op{Code: gxscene.OpAttr, Arg: "column", Key: "flex-direction"}, gxscene.Op{Code: gxscene.OpAttr, Arg: "18", Key: "gap"}, gxscene.Op{Code: gxscene.OpComp, Arg: "widgets.row", Slot: 0}, gxscene.Op{Code: gxscene.OpComp, Arg: "widgets.row", Slot: 1}, gxscene.Op{Code: gxscene.OpComp, Arg: "widgets.card", Slot: 2}, gxscene.Op{Code: gxscene.OpComp, Arg: "widgets.card", Slot: 3}, gxscene.Op{Code: gxscene.OpComp, Arg: "widgets.row", Slot: 4}, gxscene.Op{Code: gxscene.OpClose}}, N: 5}, func() any {
 			return widgets.Row(gxscene.Props{"gap": "12", "align": "center", "justify": "space-between", "children": func() any {
 				return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{gxscene.Op{Code: gxscene.OpElem, Arg: "#frag"}, gxscene.Op{Code: gxscene.OpComp, Arg: "Brand", Slot: 0}, gxscene.Op{Code: gxscene.OpComp, Arg: "widgets.badge", Slot: 1}, gxscene.Op{Code: gxscene.OpClose}}, N: 2}, func() any { return Brand(gxscene.Props{}) }, func() any { return widgets.Badge(gxscene.Props{"label": "LIVE", "tone": "green", "dot": true}) })
@@ -99,6 +80,32 @@ func main() {
 			}})
 		})
 	}
+	return build, count, name
+}
+
+func main() {
+	// Offscreen 模式：无显示器下用 Skia CPU 离屏渲染真实场景树，产出截图+
+	// 节点树+布局+Render Trace。走完整 gxapp 生命周期，与桌面模式同一份 build。
+	offscreen := flag.Bool("offscreen", false, "以 Offscreen 模式运行（无显示器，输出截图与诊断）")
+	outDir := flag.String("out", ".", "Offscreen 输出目录")
+	flag.Parse()
+
+	build, count, _ := newPulseApp()
+
+	// 模拟实时数据流：每 1.4 秒 +1。Offscreen 下不启动，保证截图可重复。
+	if !*offscreen {
+		go func() {
+			for {
+				time.Sleep(1400 * time.Millisecond)
+				count(count() + 1)
+			}
+		}()
+	}
+
+	// V2 后端装配（阶段 4 切换）：Rust 渲染 + winit 窗口，替代原 GLFW+Skia glwindow。
+	// V2 接入层装配：gx.use(Backend) → Use(接口值) + 逐窗 Render；后端按
+	// gxapp.Backend 接口形状注入，核心零依赖具体后端。
+	handle := gxapp.Use(rb.NewBackend())
 
 	if *offscreen {
 		if err := runOffscreen(build, *outDir); err != nil {
