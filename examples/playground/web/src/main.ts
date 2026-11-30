@@ -9,6 +9,7 @@
 
 import type { GoxCursor, GoxPlaygroundAPI } from "./gox.js";
 import { CompilerClient } from "./compiler-client.js";
+import { decodeZstdBase64 } from "./zstd.js";
 
 interface Position { readonly line: number; readonly character: number }
 interface Range { readonly start: Position; readonly end: Position }
@@ -818,39 +819,19 @@ function bindKeyboard(elements: Elements, api: GoxPlaygroundAPI): void {
 
 // ---- wasm 加载 ----
 
-function decodeBase64(base64: string): ArrayBuffer {
-  const binary: string = atob(base64);
-  const buffer: ArrayBuffer = new ArrayBuffer(binary.length);
-  const bytes: Uint8Array = new Uint8Array(buffer);
-  for (let i: number = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return buffer;
-}
-
-async function gunzip(compressed: ArrayBuffer): Promise<ArrayBuffer> {
-  if (typeof DecompressionStream === "undefined") {
-    throw new Error("当前浏览器不支持 DecompressionStream，无法打开单文件页面");
-  }
-  const stream: ReadableStream<Uint8Array> =
-    new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return await new Response(stream).arrayBuffer();
-}
-
 async function instantiateWasm(go: InstanceType<Window["Go"]>): Promise<WebAssembly.WebAssemblyInstantiatedSource> {
   const embedded: string | undefined = window.__GX_PLAYGROUND_WASM_B64__;
   if (embedded !== undefined && embedded.length > 0) {
     const tStart: number = performance.now();
-    const gzBuffer: ArrayBuffer = decodeBase64(embedded);
-    const tDecoded: number = performance.now();
-    const wasmBytes: ArrayBuffer = await gunzip(gzBuffer);
+    // 内联资源是 zstd+base64：decoded 一步完成 base64→zstd 解压（fzstd 纯 JS）。
+    const wasmBytes: Uint8Array<ArrayBuffer> = decodeZstdBase64(embedded);
     const tInflated: number = performance.now();
     const result: WebAssembly.WebAssemblyInstantiatedSource =
       await WebAssembly.instantiate(wasmBytes, go.importObject);
     const tReady: number = performance.now();
     window.__GX_TIMING__ = {
-      decodeMs: +(tDecoded - tStart).toFixed(1),
-      inflateMs: +(tInflated - tDecoded).toFixed(1),
+      decodeMs: 0, // base64 解码与 zstd 解压合并为一步（fzstd 同步）。
+      inflateMs: +(tInflated - tStart).toFixed(1),
       compileMs: +(tReady - tInflated).toFixed(1),
       readyMs: +tReady.toFixed(1),
     };

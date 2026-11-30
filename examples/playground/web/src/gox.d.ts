@@ -110,7 +110,7 @@ declare global {
     readonly __GX_PLAYGROUND_WASM_B64__?: string;
     // 加载阶段埋点：解码/编译/就绪耗时（毫秒），仅诊断用。
     __GX_TIMING__?: LoadTiming;
-    // 浏览器内 Go 编译器工具链（单文件 HTML 内联的 gzip+base64）。
+    // 浏览器内 Go 编译器工具链（单文件 HTML 内联的 zstd+base64）。
     readonly __GX_COMPILER_B64__?: Readonly<Record<string, string>>;
   }
 }

@@ -3,6 +3,18 @@
 //
 // 严格 TS 7：全程零 any，所有跨 Worker 消息都有显式类型。
 
+import { decodeZstdBase64 } from "./zstd.js";
+
+/** 纯 base64 文本解码（workerJs 未压缩）。 */
+function atobBase64(b64: string): Uint8Array<ArrayBuffer> {
+  const binary: string = atob(b64);
+  const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(binary.length);
+  for (let i: number = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
 interface CompileResult {
   readonly ok: boolean;
   readonly wasm?: Uint8Array<ArrayBuffer>;
@@ -26,28 +38,8 @@ interface ToolchainB64 {
   readonly workerJs: string;
 }
 
-/** 从 base64 解出字节（atob 后逐字节，避免大数组 spread 爆栈）。 */
-function decodeBase64(b64: string): Uint8Array<ArrayBuffer> {
-  const binary: string = atob(b64);
-  const buf: ArrayBuffer = new ArrayBuffer(binary.length);
-  const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(buf);
-  for (let i: number = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-async function gunzip(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  if (typeof DecompressionStream === "undefined") {
-    throw new Error("浏览器不支持 DecompressionStream，无法解压编译器工具链");
-  }
-  const stream: ReadableStream<Uint8Array<ArrayBuffer>> = new Blob([bytes]).stream()
-    .pipeThrough(new DecompressionStream("gzip")) as ReadableStream<Uint8Array<ArrayBuffer>>;
-  const buf: ArrayBuffer = await new Response(stream).arrayBuffer();
-  return new Uint8Array(buf);
-}
-
 /** 编译器客户端：单例，懒初始化 Worker。 */
+
 export class CompilerClient {
   private worker: Worker | null = null;
   private readyPromise: Promise<void> | null = null;
@@ -64,14 +56,12 @@ export class CompilerClient {
       if (b64map === undefined) {
         throw new Error("缺少编译器工具链（__GX_COMPILER_B64__）");
       }
-      const compileP = gunzip(decodeBase64(b64map.compileWasm));
-      const linkP = gunzip(decodeBase64(b64map.linkWasm));
-      const stdlibP = gunzip(decodeBase64(b64map.stdlib));
-      const compileGz: Uint8Array<ArrayBuffer> = await compileP;
-      const linkGz: Uint8Array<ArrayBuffer> = await linkP;
-      const stdlibGz: Uint8Array<ArrayBuffer> = await stdlibP;
-      // Worker 源码由打包脚本内联，构造 blob URL（file:// 下无法 fetch 独立 js）。
-      const workerSrc: string = new TextDecoder().decode(decodeBase64(b64map.workerJs));
+      // zstd 解压为同步（fzstd 纯 JS）；三次解压串行，单次约 0.2~1s。
+      const compileWasm: Uint8Array<ArrayBuffer> = decodeZstdBase64(b64map.compileWasm);
+      const linkWasm: Uint8Array<ArrayBuffer> = decodeZstdBase64(b64map.linkWasm);
+      const stdlib: Uint8Array<ArrayBuffer> = decodeZstdBase64(b64map.stdlib);
+      // Worker 源码是原始文本 base64（未压缩），单独 atob 解码。
+      const workerSrc: string = new TextDecoder().decode(atobBase64(b64map.workerJs));
       const blobUrl: string = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
       const wk: Worker = new Worker(blobUrl);
       this.worker = wk;
@@ -97,7 +87,7 @@ export class CompilerClient {
         };
         wk.addEventListener("message", handler);
         // 必须在注册 handler 后立即发送 init——否则等 ready 的 promise 死锁。
-        const initMsg: WorkerIn = { type: "init", compileWasm: compileGz, linkWasm: linkGz, stdlib: stdlibGz };
+        const initMsg: WorkerIn = { type: "init", compileWasm, linkWasm, stdlib };
         wk.postMessage(initMsg);
       });
     })();
