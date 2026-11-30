@@ -52,6 +52,8 @@ run_assert_suite() { # app pkg test-regex
 }
 # 两 app 均含：首屏渲染断言 + 严格交互因果断言（跨区联动），用位置化文本断言。
 run_assert_suite gox-idea      ./cmd/gox-idea/         'TestIdeaOffscreen|TestIdeaInteraction|TestScenario|TestPopoverPosition|TestPopoverSurviveFullRebuild'
+run_assert_suite idea-ui        ./cmd/gox-idea/ui/      'TestProjectTreeHighlightFollowsSelection|TestMenuTriggerHighlightFollowsOpen|TestMemoryIndicatorFollowsMemStats'
+run_assert_suite playground-ui ./examples/playground/ui/ 'TestStatusTextFollowsEditor|TestPreviewTitleFollowsSample|TestSampleRowHighlightFollowsSelection'
 run_assert_suite desktop-demo  ./examples/desktop-demo/ 'TestPulseOffscreen|TestPulseInteraction'
 
 # ---- 2. 保留截图产物（供人工查看 + 与旧报告兼容）----

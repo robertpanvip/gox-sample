@@ -1360,7 +1360,7 @@ func memoryIndicator() *gxscene.Instance {
 		return gxscene.Style{FlexDirection: "row", AlignItems: "center", Width: "46", Height: "12", BorderRadius: "6", Background: widgets.UseToken("panelalt")(), Padding: "0 0 0 2"}
 	}, func() any {
 		return gxscene.Style{Width: memFillW(), Height: "8", BorderRadius: "4", Background: widgets.UseToken("success")()}
-	}, func() any { return widgets.Text(gxscene.Props{"value": memText(), "size": "10", "tone": "muted"}) })
+	}, func() any { return widgets.Text(gxscene.Props{"value": func() any { return memText() }, "size": "10", "tone": "muted"}) })
 }
 
 func memFillW() string {

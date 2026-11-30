@@ -234,6 +234,30 @@ signal、行不重建，若 tone 传的是 `projectRowFg(n)` 的静态求值结�
 用户手动偶发的错位。该场景已被剧本测试 + 两轮缺陷注入固化；若再次出现，请提供具体窗口
 尺寸/点击菜单/弹出位置，据此再加步骤继续抓。
 
+## 响应式"静态求值"缺陷：判定规则与全系统排查
+
+一类隐蔽 bug：组件 prop 本应传 signal getter，却传了读信号函数的**静态求值结果**（`foo()` 而非 `func() any { return foo() }`），导致信号变化后 UI 永不刷新。
+
+**判定规则**（读 `bindLeaves`/`Prop` 实现得出，非猜测）：
+- `gxscene.Prop` 只把 `func() any` 当动态 getter；其他函数类型（`func() string`/`func() bool`）与静态值都求值一次锁定。
+- `bindLeaves` 对承载 `*Instance` 的 `OpDynChild` slot（`stableChildComp`）**不建 effect**，只递归进子树。所以外层 `func() any{ return widgets.Text(...) }` 里读的信号不会被追踪——只有 Text 内部 `Prop` 生成的 getter 才追踪。
+- 结论：
+  - ✅ **style getter 内读信号**（`func() any{ return Style{Width: foo()} }`）→ 叶子 attr effect 追踪，能更新。
+  - ✅ **prop 传 `func() any` getter** → 追踪，能更新。
+  - ❌ **Text/Icon/Heading 的 `value`/`tone`/`color` 传静态求值结果**（读信号函数返回值）→ 永不更新。
+- 特例：`Popover` 对 `open: func() bool` 显式兑现（popover.go:97-101），不属于此问题。
+
+**本轮全系统排查**（脚本扫描全部源文件 widget Props + 人工判定，两 app + widgets 库）：
+
+| 位置 | 症状 | 修复 | 守护测试 |
+|---|---|---|---|
+| `gox-idea/ui::memoryIndicator` | 内存指示文本 build 时锁定为空，SetMemStats 后不刷新 | `value: memText()` → `func() any` | `TestMemoryIndicatorFollowsMemStats` |
+| `playground/ui::statusText` | 状态栏 Ln/Col/行数编辑后不变 | `value: EditorStatus()` → `func() any` | `TestStatusTextFollowsEditor` |
+| `playground/ui::previewPane` | 预览标题切换示例后停留旧示例 | `value: Samples()[SampleIndex()]...` → `func() any` | `TestPreviewTitleFollowsSample` |
+| `playground/ui::sampleRow` | 示例列表激活色切换后不跟随 | `tone: sampleRowFg(i)` → `func() any` | `TestSampleRowHighlightFollowsSelection` |
+
+加上此前几轮修复的 `projectRowText`/`sampleRowFg`(gox-idea)/`menuTrigger`/`tabItem`/`statusBar`/`breadcrumb`/`terminal`/`notifText`，这类问题已全量扫过一遍。测试均用真实 gxapp 接线（`BindStructural` + `BindLeafEffects`），4 处全部做了缺陷注入验证（改回静态即变红，非永远绿）。安全项（主题 token、基于静态 label 的 `projectIconTone`、style getter 内的布局/内存尺寸）已逐一判定并记录，未盲改。
+
 ## 已知差异（诚实记录，不掩盖）
 
 - **折行口径**：Rust `wrap_text` 与 Skia 测量在极窄盒（如 10px 字号的菜单项 18px 宽）上的折行判定略有差异（GPU 把 "File" 折成两行），文字仍可见，属跨后端测量精度边界，不影响可读性。
