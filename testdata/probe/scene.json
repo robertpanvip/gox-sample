@@ -1,0 +1,15 @@
+{
+  "viewport": [400, 300],
+  "root": {
+    "kind": "div", "name": "page",
+    "props": {"width": "400", "height": "300", "bg": "#0f172a", "padding": "24", "flex-direction": "column"},
+    "children": [
+      {"kind": "text", "text": "Order Summary", "props": {"font-size": "22", "color": "#f8fafc"}},
+      {"kind": "div", "name": "totalCard", "props": {"width": "352", "height": "80", "bg": "#1e293b", "border-radius": "12", "margin-top": "20"},
+       "children": [
+         {"kind": "text", "text": "Total: $128.00", "props": {"font-size": "18", "color": "#10b981"}}
+       ]},
+      {"kind": "div", "name": "payBtn", "props": {"width": "352", "height": "48", "bg": "#f43f5e", "border-radius": "24", "margin-top": "24"}}
+    ]
+  }
+}

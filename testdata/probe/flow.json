@@ -1,0 +1,27 @@
+{
+  "backend": "skia",
+  "scene": {
+    "viewport": [360, 240],
+    "root": {
+      "kind": "div",
+      "name": "root",
+      "props": {"width": "360", "height": "240", "bg": "#0f172a", "flex-direction": "column"},
+      "children": [
+        {"kind": "text", "text": "Checkout", "props": {"font-size": "16", "color": "#e2e8f0"}},
+        {"kind": "div", "name": "buyBtn", "props": {"width": "120", "height": "44", "bg": "#f43f5e", "border-radius": "8"}},
+        {"kind": "div", "name": "badge", "props": {"width": "60", "height": "20", "bg": "#10b981"}}
+      ]
+    }
+  },
+  "snapshots": [
+    {"label": "@begin-init", "screenshot": true, "png_path": "/workspace/gox/testdata/probe/base.png", "with_tree": true},
+    {"label": "after", "screenshot": true, "png_path": "/workspace/gox/testdata/probe/after.png", "with_tree": true}
+  ],
+  "assertions": [
+    {"kind": "text", "text": "Checkout"},
+    {"kind": "exists", "node": "buyBtn"},
+    {"kind": "attrs", "node": "buyBtn", "attr": "bg", "value": "#f43f5e"},
+    {"kind": "attrs", "node": "badge", "attr": "border-radius", "value": "!8"}
+  ],
+  "golden": {"kind": "tree", "base": "@begin-init", "tol": 1}
+}
