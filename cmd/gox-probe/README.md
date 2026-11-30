@@ -212,6 +212,23 @@ XDG_RUNTIME_DIR=/tmp/runtime-root ./scripts/offscreen-regression.sh
 所点 trigger 下方——证明 Popover 的全局递增 uid 在同一次 build 内自洽，重建不导致锚点失配。
 `Reload` 是 ProbeDriver 的具体方法（未加入 AppDriver 接口，不影响其它后端实现者）。
 
+### 追查"点击后激活色慢一拍"抓到的真 bug
+
+用户报"点下去之后，要等代码区变动了，左边那行才变激活色，感觉很卡"。根因不是帧调度，
+而是**固定 OpFor 集合里的静态求值**：项目树行建好后不增删，切换示例只改 `SampleIndex`
+signal、行不重建，若 tone 传的是 `projectRowFg(n)` 的静态求值结果（build 时锁定），
+激活色就停在初始态，要等下一次整树重建（Run/代码区更新）才刷新。
+
+- `ui/tree_highlight_test.go::TestProjectTreeHighlightFollowsSelection`：只 build 一次树，
+  切换示例后断言两行文字色即时对调。修复前两行颜色纹丝不动（实测复现）。
+- 同类修复：`sampleRow`（示例库行）、`notifText`（通知状态）。
+- **隐藏陷阱**：`gxscene.Prop` 只把 `func() any` 当动态 getter；`func() string` 会被当
+  静态值。之前给 `menuTrigger` 加的 tone getter 写成了 `func() string`，其实一直没生效。
+  统一改为 `func() any`，`TestMenuTriggerHighlightFollowsOpen` 守护——注入 `func() string`
+  即变红。这是"点了菜单但高亮不在那个菜单上"的真正原因。
+
+三处缺陷注入均已验证测试能抓到，非永远绿。
+
 诚实边界：CPU/GPU 两套后端的 `place_overlay` 算法已逐行核对一致；受控离屏环境下
 （逐个点击、连续切换、打开后 resize、菜单打开时全量重建）浮层定位全部正确，未稳定复现
 用户手动偶发的错位。该场景已被剧本测试 + 两轮缺陷注入固化；若再次出现，请提供具体窗口

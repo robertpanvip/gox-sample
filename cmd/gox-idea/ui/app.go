@@ -6,10 +6,10 @@
 package ui
 
 import (
-	demos "github.com/robertpanvip/gox-idea/ui/demos"
 	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
 	Signal "github.com/robertpanvip/gox-core/runtime/signal"
 	widgets "github.com/robertpanvip/gox-core/widgets"
+	demos "github.com/robertpanvip/gox-idea/ui/demos"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -491,7 +491,7 @@ func sampleRow(i int) *gxscene.Instance {
 	return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 0}, gxscene.Op{Code: gxscene.OpEvent, Key: "onClick", Slot: 1}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 2}, gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 3}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 4}, gxscene.Op{Code: gxscene.OpClose}, gxscene.Op{Code: gxscene.OpClose}}, N: 5}, func() any {
 		return gxscene.Style{Background: sampleRowBg(i), Padding: "8 10", BorderRadius: widgets.RadiusSmall, BorderWidth: widgets.HairlineWidth, Border: borderColor(), FlexDirection: "column", Gap: "3", Cursor: "pointer", Transition: "background .15s"}
 	}, func() any { return func() { LoadSample(i) } }, func() any {
-		return widgets.Text(gxscene.Props{"value": s.Name, "size": widgets.FontBody, "weight": "bold", "tone": sampleRowFg(i)})
+		return widgets.Text(gxscene.Props{"value": s.Name, "size": widgets.FontBody, "weight": "bold", "tone": func() any { return sampleRowFg(i) }})
 	}, func() any { return gxscene.Style{Color: groupColor(s.Group), FontSize: widgets.FontFootnote} }, func() any { return s.Group + " · " + s.Tag })
 }
 
@@ -926,7 +926,11 @@ func projectRowMargin(n ProjectNode) string {
 	return "2"
 }
 func projectRowText(n ProjectNode) *gxscene.Instance {
-	return widgets.Text(gxscene.Props{"value": n.Label, "size": widgets.FontBody, "tone": projectRowFg(n)})
+	// tone 必须是 getter：项目树行是固定 OpFor 集合（不增删），切换选中只改
+	// SampleIndex/ProjectFileSelected signal，行不重建。若传 projectRowFg(n) 的
+	// 静态求值结果，激活色会锁定在 build 那一刻，要等下一次整树重建（Run/代码
+	// 区更新）才刷新——表现为"点下去之后，等代码区变了左边才变激活色，很卡"。
+	return widgets.Text(gxscene.Props{"value": n.Label, "size": widgets.FontBody, "tone": func() any { return projectRowFg(n) }})
 }
 
 // Skia 忽略 height=0，但 position:absolute 能让节点脱离父 flex 流（等价于隐藏）。
@@ -1108,7 +1112,9 @@ func menuTrigger(label string, name string) *gxscene.Instance {
 	// tone 必须是 getter：OpenMenu 信号变化时 trigger 高亮要跟随。静态求值会在
 	// build 时锁定为 "muted"（菜单打开那一刻 build 早于点击），导致点了 File
 	// 弹出的却是 File 菜单、高亮却不在 File 上——用户感知为"点击与弹出/高亮不对应"。
-	tone := func() string {
+	// 注意：gxscene.Prop 只识别 func() any 为动态 getter；func() string 会被当成
+	// 静态值，故这里必须包一层 func() any，否则高亮仍不生效。
+	tone := func() any {
 		if OpenMenu() == name {
 			return "text"
 		}
@@ -1325,7 +1331,7 @@ func statusBar() *gxscene.Instance {
 	}, func() any { return "st-notif" }, func() any {
 		return gxscene.Style{FlexDirection: "row", AlignItems: "center", Gap: "4", Cursor: "pointer"}
 	}, func() any {
-		return widgets.Text(gxscene.Props{"value": notifText(), "size": widgets.FontFootnote, "tone": "muted"})
+		return widgets.Text(gxscene.Props{"value": func() any { return notifText() }, "size": widgets.FontFootnote, "tone": "muted"})
 	}, func() any { return gxscene.Style{FlexGrow: "1"} }, func() any {
 		return widgets.Text(gxscene.Props{"value": func() any { return EditorStatus() }, "size": widgets.FontFootnote, "tone": "muted"})
 	}, func() any {
