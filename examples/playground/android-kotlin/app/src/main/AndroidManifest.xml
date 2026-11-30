@@ -22,6 +22,7 @@
           把此类替换为 com.google.androidgamesdk.GameActivity 并复用同一
           GxSurfaceView 即可（见 GxHostActivity.kt 注释）。
         -->
+        <!-- 主宿主：Kotlin 薄宿主 + SurfaceView（LAUNCHER，启动即进入）。 -->
         <activity
             android:name=".GxHostActivity"
             android:exported="true"
@@ -32,6 +33,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 崩溃诊断屏：纯 Kotlin 不加载 native，可显式启动读取上次崩溃堆栈。
+             adb shell am start -n com.gox.gxhost/.GxDiagActivity -->
+        <activity
+            android:name=".GxDiagActivity"
+            android:exported="true" />
 
         <!-- E2E 测试入口：adb shell am broadcast -a com.gox.gxhost.E2E，附加 es 参数 cmd=state -->
         <receiver

@@ -10,6 +10,7 @@ import android.widget.TextView
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
+import java.io.File
 
 /**
  * GX Playground 的 Kotlin 薄宿主 Activity。
@@ -41,9 +42,15 @@ class GxHostActivity : Activity() {
         super.onCreate(savedInstanceState)
         Log.i(TAG, "onCreate")
 
+        // 崩溃诊断：注册 Java 层异常处理器（native SIGSEGV 由诊断屏读 logcat 兜底）。
+        installCrashHandler()
+        stage("onCreate: before GxNative.init")
+
         GxNative.init(this)
+        stage("GxNative.init OK")
 
         surface = GxSurfaceView(this)
+        stage("GxSurfaceView created")
         val root = FrameLayout(this).apply {
             addView(surface, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -63,6 +70,7 @@ class GxHostActivity : Activity() {
             FrameLayout.LayoutParams.WRAP_CONTENT,
         ))
         setContentView(root)
+        stage("setContentView done")
 
         // 系统 IME 弹出时调整布局，避免遮挡编辑区。
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -109,6 +117,34 @@ class GxHostActivity : Activity() {
                     or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                     or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 )
+        }
+    }
+
+    /** 写启动阶段标记：覆盖写（只留最后阶段），诊断屏读取判断卡在哪一步。 */
+    private fun stage(s: String) {
+        try {
+            Log.i(TAG, "STAGE: $s")
+            File(filesDir, GxDiagActivity.STAGE_FILE).writeText(
+                java.text.SimpleDateFormat("HH:mm:ss").format(java.util.Date()) + " $s\n"
+            )
+        } catch (t: Throwable) {
+            Log.e(TAG, "stage 写入失败: ${t.message}")
+        }
+    }
+
+    /** 抓 Java/Kotlin 层未捕获异常写盘；native SIGSEGV 由诊断屏读 logcat 兜底。 */
+    private fun installCrashHandler() {
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                val sw = java.io.StringWriter()
+                e.printStackTrace(java.io.PrintWriter(sw))
+                File(filesDir, GxDiagActivity.CRASH_FILE).writeText(
+                    "线程: ${t.name}\n${sw.toString()}"
+                )
+                stage("JAVA CRASH: ${e.message}")
+            } catch (_: Throwable) {}
+            prev?.uncaughtException(t, e) ?: android.os.Process.killProcess(android.os.Process.myPid())
         }
     }
 
