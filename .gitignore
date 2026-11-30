@@ -20,3 +20,4 @@ internal/typecheck/embedstd/_srcs/*
 !/cmd/
 __pycache__/
 *.pyc
+/_offscreen-report/
