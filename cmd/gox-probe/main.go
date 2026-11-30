@@ -87,10 +87,12 @@ func newDriver(name string) (probe.Driver, error) {
 		return skprobe.NewProbeDriver(), nil
 	case "rust":
 		return rustprobe.NewProbeDriver(), nil
+	case "gpu", "rust-gpu", "gpu-offscreen":
+		return rustprobe.NewGPUProbeDriver(), nil
 	case "web":
 		return webprobe.NewProbeDriver(), nil
 	default:
-		return nil, fmt.Errorf("未知后端 %q（可选 skia/rust/web）", name)
+		return nil, fmt.Errorf("未知后端 %q（可选 skia/rust/gpu/web）", name)
 	}
 }
 

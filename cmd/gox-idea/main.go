@@ -10,22 +10,31 @@ package main
 import (
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 
+	skia "github.com/robertpanvip/gox-backend-skia"
 	rb "github.com/robertpanvip/gox-backend-rust"
 	"github.com/robertpanvip/gox-idea/ui"
 	"github.com/robertpanvip/gox-idea/ui/interp"
 	gxapp "github.com/robertpanvip/gox-core/runtime/app"
+	"github.com/robertpanvip/gox-core/runtime/probe"
 	"github.com/robertpanvip/gox-core/widgets"
 )
 
 func main() {
 	var pathFlag string
+	var offscreen bool
+	var gpuMode bool
+	var outDir string
 	flag.StringVar(&pathFlag, "path", "", "项目根目录（默认用内置示例库；传目录则扫描真实项目树）")
+	flag.BoolVar(&offscreen, "offscreen", false, "以 Offscreen 模式运行（无显示器，输出截图与诊断）")
+	flag.BoolVar(&gpuMode, "gpu", false, "Offscreen 用 GPU 离屏（默认 CPU 光栅）")
+	flag.StringVar(&outDir, "out", ".", "Offscreen 输出目录")
 	flag.Parse()
 
 	// 若指定了目录，规整为绝对路径并注入文件读取回调；否则走示例库。
@@ -43,6 +52,15 @@ func main() {
 	if root != "" {
 		title = "GoX IDE — " + filepath.Base(root)
 	}
+	if offscreen {
+		initUIForOffscreen(root)
+		if err := runIdeaOffscreen(func() any { return ui.Playground() }, title, outDir, gpuMode); err != nil {
+			fmt.Fprintln(os.Stderr, "offscreen 失败:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	// V2 接入层装配：gx.use(Backend) → Use(接口值) + 逐窗 Render。
 	handle := gxapp.Use(rb.NewBackend())
 	app, err := handle.Render(func() any { return ui.Playground() },
@@ -189,4 +207,65 @@ func main() {
 	if err := handle.Run(); err != nil { // Host 唯一主循环（P4 目标态）：app.Run 已退化为 no-op
 		panic(err)
 	}
+}
+
+// initUIForOffscreen 做与桌面 main 相同的 UI 初始化（项目根/字形宽度/示例），
+// 保证离屏渲染的是与桌面完全一致的真实 IDE 场景树。
+func initUIForOffscreen(root string) {
+	ui.SetProjectRoot(root, func(path string) string {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return "// 无法读取: " + err.Error()
+		}
+		return string(b)
+	})
+	narrow, wide := rb.MeasureEditorAdvances(widgets.EditorCodeFont(), widgets.EditorCodeFontSize)
+	ui.SetCharWidth(narrow)
+	ui.SetWideWidth(wide)
+	if root == "" {
+		ui.LoadSample(0)
+	}
+}
+
+// runIdeaOffscreen 用 Skia CPU 或 Rust GPU 两种离屏模式渲染真实 IDE 场景树。
+// 同一个 ui.Playground build 被两种模式复用，产出截图/树/布局/Render Trace。
+func runIdeaOffscreen(build func() any, title, outDir string, gpuMode bool) error {
+	if err := os.MkdirAll(outDir, 0755); err != nil {
+		return err
+	}
+	bp := &probe.AppBlueprint{
+		Name: "gox-idea", Title: title, Width: 1400, Height: 860, Kind: "gx", Build: build,
+	}
+	cfg := probe.OffscreenConfig{
+		Mode: probe.RenderModeCPURaster, Width: 1400, Height: 860, App: "gox-idea",
+		Determinism: probe.DeterminismConfig{FixedClockUnixNano: 1700000000000000000, DPR: 1},
+	}
+	var driver probe.AppDriver
+	tag := "cpu"
+	if gpuMode {
+		cfg.Mode = probe.RenderModeGPUOffscreen
+		driver = rb.NewGPUProbeDriver()
+		tag = "gpu"
+	} else {
+		driver = skia.NewProbeDriver()
+	}
+	defer driver.Close()
+	if err := driver.LoadApp(bp, cfg); err != nil {
+		return err
+	}
+	pngPath := filepath.Join(outDir, "gox-idea-"+tag+".png")
+	snap, err := driver.Snapshot(probe.SnapshotOpts{Screenshot: true, PNGPath: pngPath, WithTree: true})
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(snap, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(outDir, "gox-idea-"+tag+".json"), append(data, '\n'), 0644); err != nil {
+		return err
+	}
+	fmt.Printf("offscreen ok: backend=%s mode=%s frames=%d nodes=%d png=%s sha=%s\n",
+		snap.Backend, snap.Mode, snap.Frames, len(snap.Tree), snap.PNGPath, snap.PNGSha256)
+	return nil
 }

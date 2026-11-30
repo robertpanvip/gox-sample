@@ -1,104 +1,110 @@
-# gox-probe — AI UI 探针
+# gox-probe — AI UI 探针 & GX Offscreen 运行能力
 
-让 AI 能**观察**（P0）和**测试**（P1）gox UI，覆盖 Skia / Rust / Web 三端，共享统一协议。
+让 AI 能**观察**（P0）、**测试**（P1）并在**无显示器环境运行**（Offscreen）真实 GX 应用，覆盖 Skia / Rust(wgpu) / Web 三端，共享统一协议。
 
-设计原则：**先做观察+测试的硬能力，不做 AI 视觉评判**。视觉评判必须建立在结构化
-Snapshot 之上，是更上层的事，故本工具只产出可 JSON 序列化的观测/断言/diff 结果。
+设计原则：**先做观察/测试/离屏运行的硬能力，不做 AI 视觉评判**。视觉评判必须建立在结构化 Snapshot 之上，是更上层的事；本工具只产出可 JSON 序列化的观测/断言/diff/Trace 结果。
 
-## 三阶段
+## 术语：Headless ≠ Offscreen
+
+| 术语 | 含义 | GX 支持 |
+|---|---|---|
+| **Headless** | 不依赖真实显示器与桌面交互环境运行；进程里没有窗口系统 | ✅ 三端 |
+| **Offscreen** | 不把内容呈现到真实屏幕，但执行**完整布局+绘制**并可读取结果（像素/树/Trace） | ✅ Skia CPU + wgpu GPU |
+
+GX 优先建设**无窗口 Offscreen**。两者都必须复用真实 Backend 的窗口/Surface/布局/绘制架构，禁止另写一套 Layout 或 Mock Renderer，禁止绕过组件生命周期与响应式调度。
+
+## Offscreen 两种模式（分别测试，不得互替）
+
+| 模式 | 实现 | readback | 用途 |
+|---|---|---|---|
+| **CPU Offscreen** (`cpu-raster`) | Skia 软件光栅（raster canvas）；gox_gpu 的 tiny-skia 后端 | ✅ `Pixels()` | CI 默认；布局与基础渲染回归、像素 Golden |
+| **GPU Offscreen** (`gpu-offscreen`) | wgpu + WGSL 真实管线，渲染到离屏 texture，`copy_texture_to_buffer` 回读 | ✅ 离屏 readback | 验证真实 GPU 绘制链路 |
+
+> **关键约束：CPU 通过不代表 GPU 正确。** 两种模式由 `Capabilities.RenderModes` 分别声明、分别跑；GPU 驱动在无 adapter 时明确报错（错误码 2），**不静默回退 CPU**。
+
+## 阶段与状态
 
 | 阶段 | 能力 | 状态 |
 |---|---|---|
-| **P0 观察** | 截图 PNG、结构化节点树、布局信息、自动启动（headless Load） | ✅ |
-| **P1 测试** | 点击/输入/滚动/按键、UI 断言、Golden Diff（像素 + 树） | ✅ |
-| **P2 维护** | CI 回归编排、失败报告、用例自动生成 | 后续 |
+| **P0 Offscreen** | 真实 app 无显示器运行、固定时钟/DPI/尺寸、CPU+GPU 双模式 | ✅ |
+| **P0 UI Inspect + Trace** | 截图、结构化节点树、布局、Render Trace、资源状态 | ✅ |
+| **P1 自动化交互 + 视觉回归** | 点击/输入/滚动/按键/Resize/WaitIdle、断言、Golden Diff | ✅ |
+| **P1 真实应用回归** | desktop-demo / gox-idea 双模式跑通 | ✅ |
+| **P2 CI/报告/压力/随机** | CI 编排、失败报告（本轮骨架）、压力与随机测试（后续） | ⚠️ 骨架 |
 
-## 三端能力矩阵
+## 三端能力矩阵（诚实声明）
 
-`gox-probe capabilities` 实时输出：
+`gox-probe capabilities` 实时输出。`Capabilities` 中 `offscreen/headless/app_loading/readback/render_modes/unsupported` 明确 abilities 边界：
 
-| 后端 | 截图 | 树/布局 | 事件 | 说明 |
-|---|---|---|---|---|
-| **skia** | ✅ | ✅ | ✅ | headless raster，全能力；像素级 Golden 用此端 |
-| **rust** | ❌ | ✅ | ✅* | 真实 frame 经 mirror 接收；无生产 readback；*事件在 Go 侧按场景树派发验证一致性 |
-| **web** | ❌ | ✅ | ✅ | native memDriver 的 DOM 镜像；像素截图需浏览器 CDP |
+| 后端 | 截图 | 树/布局 | 事件 | Offscreen 模式 | 说明 |
+|---|---|---|---|---|---|
+| **skia** | ✅ | ✅ | ✅ | `cpu-raster` | CPU 离屏光栅，全能力；像素 Golden 用此端；加载真实 app |
+| **rust-gpu-offscreen** | ✅ | ✅ | ✅* | `gpu-offscreen` | 真实 wgpu 离屏渲染+readback；无 adapter 报错不回退；*事件在 Go 侧按场景树派发 |
+| **rust** | ❌ | ✅ | ✅ | — | 结构观测：真实 frame mirror 接收；生产路径无 readback |
+| **web** | ❌ | ✅ | ✅ | — | native memDriver 的 DOM 镜像；像素截图需浏览器 CDP |
 
-能力差异通过 `Capabilities` 诚实声明，AI 据此选择：需要像素比对用 Skia，需要验证
-Web CSS 透传用 Web，需要验证 Rust 协议接收用 Rust。
-
-## 命令
+## CLI 命令
 
 ```sh
-# 能力矩阵
-gox-probe capabilities
+go run ./cmd/gox-probe capabilities
 
-# P0 单帧观测（截图 + 树 + 布局）
-gox-probe snapshot -backend skia -scene scene.json -png shot.png -out snap.json
+# P0 单帧观测（声明式场景）
+go run ./cmd/gox-probe snapshot -backend skia -scene scene.json -png shot.png -out snap.json
 
 # P1 声明式脚本：load → [actions] → snapshots → assertions → golden
-gox-probe run -backend skia -script flow.json -out result.json
+go run ./cmd/gox-probe run -backend skia -script flow.json -out result.json
 
-# Golden 像素 diff（独立）
-gox-probe golden -base base.png -cur cur.png -tol 0
+# Golden 像素 diff
+go run ./cmd/gox-probe golden -base base.png -cur cur.png -tol 0
 ```
 
-## 场景 JSON（与 threeway cases.json 的 node 结构一致）
+## 真实应用 Offscreen 运行（核心）
 
-```json
-{
-  "viewport": [360, 240],
-  "root": {
-    "kind": "div", "name": "root",
-    "props": {"width": "360", "height": "240", "bg": "#0f172a"},
-    "children": [
-      {"kind": "text", "text": "Checkout"},
-      {"kind": "div", "name": "buyBtn", "props": {"width": "120", "height": "44", "bg": "#f43f5e"}}
-    ]
-  }
-}
+真实 app **自带** `-offscreen` 模式，复用自己的 build 函数，走完整 `gxapp.OpenWith → app.Render` 生命周期（组件副作用、signal/effect、响应式接线全部发生），不是另写的测试组件：
+
+```sh
+# desktop-demo（PULSE 看板）：CPU
+go run ./examples/desktop-demo -offscreen -out ./_offscreen
+
+# gox-idea（WebStorm 风格 IDE）：CPU / GPU
+go run ./cmd/gox-idea -offscreen -out ./_offscreen
+go run ./cmd/gox-idea -offscreen -gpu -out ./_offscreen
 ```
 
-`name` → `gx-name`，作为稳定选择器（断言/交互的 `node` 字段用它）。
+产物：`<app>-<cpu|gpu>.png` + `<app>-<cpu|gpu>.json`（截图 + 节点树 + 布局 + Render Trace + 资源状态）。固定时钟 `FixedClockUnixNano` 与 DPR=1，保证跨次可重复。
 
-## Flow 脚本
+### 真实应用 Offscreen 覆盖矩阵
 
-```json
-{
-  "backend": "skia",
-  "scene": { ... },
-  "snapshots": [
-    {"label": "@begin-init", "screenshot": true, "png_path": "base.png", "with_tree": true},
-    {"label": "after", "screenshot": true, "png_path": "after.png", "with_tree": true}
-  ],
-  "actions": [
-    {"kind": "click", "x": 60, "y": 50},
-    {"kind": "input", "node_id": "nameInput", "value": "Alice"},
-    {"kind": "wheel", "x": 180, "y": 120, "dy": 100}
-  ],
-  "assertions": [
-    {"kind": "text", "text": "Checkout"},
-    {"kind": "exists", "node": "buyBtn"},
-    {"kind": "attrs", "node": "buyBtn", "attr": "bg", "value": "#f43f5e"},
-    {"kind": "rect", "node": "buyBtn", "x": 0, "y": 30, "w": 120, "h": 44, "tol": 1}
-  ],
-  "golden": {"kind": "pixels", "base": "@begin-init", "tol": 0}
-}
-```
+| 应用 | 类型 | CPU Offscreen | GPU Offscreen | 备注 |
+|---|---|---|---|---|
+| **desktop-demo** (PULSE) | GX 场景树 | ✅ 完整（文字/卡片/进度条/按钮） | 可接入（复用同一 build） | 无复杂装配，最易跑通 |
+| **gox-idea** (IDE) | GX 场景树 | ✅ 完整（三区布局 + 文字） | ✅ 三区布局完整；**文本子节点在 GRX 序列化链路缺失** | 见下方已知差异 |
+| **gox-term** | bubbletea 终端 TUI | ❌ 明确排除 | ❌ 明确排除 | 见下节 |
 
-- `snapshots[].label` 以 `@begin` 开头 = 动作前采集（基线），否则动作后采集。
-- 动作类型：`click` / `dblclick` / `input` / `change` / `scroll` / `wheel` / `key` / `focus` / `hover`。
-- 断言类型：`text` / `exists` / `count` / `attrs` / `rect` / `tree` / `node`。
-  - `attrs.value` 前缀 `!` 表示反向断言（不等于）。
-  - `text` + `value:"!..."` 表示不包含。
-- `golden.kind`：`pixels`（两张截图像素 diff）/ `tree`（@begin 基线与动作后快照的结构 diff）。
+## gox-term 为何明确排除（不强行移植）
 
-声明式 Scene 无事件 handler，交互类 flow 建议在 Go 侧用 adapter 直接测（见各后端
-`probe_driver_test.go` 的 `TestProbeDriverClickChangesUI`——点击改状态后 Golden 检出差异）。
+`gox-term` 是 **bubbletea 终端 TUI**（`tea.NewProgram(...).Run()`）：渲染到 TTY 字符终端，**不产生任何 `gxscene.Node` 场景树**，不经过 GX 的 Layout 与 Backend 绘制。
+
+本工具的核心约束是"必须走真实 GX 布局和绘制、不能另写模拟后端"。对 gox-term 这条**物理上不成立**——它没有 GX 绘制链路可复用。因此：
+
+- 诚实标注为不可 Offscreen（blueprint `Kind:"tui"`，`UnsupportedReason` 说明原因），加载时明确拒绝；
+- 保留其真实终端行为测试（终端输入/PTY/字符输出），与 GX Offscreen 体系解耦；
+- 若未来要把 gox-term 纳入 GX Offscreen，需先把它**移植成 GX 应用**（另立项目），不属于本基础设施范畴。
+
+`probe.LoadApp` 对 `Kind:"tui"` 或带 `UnsupportedReason` 的 blueprint 直接返回错误，不会静默产出假结果。
+
+## 已知差异（诚实记录，不掩盖）
+
+- **gox-idea GPU 模式文本缺失**：CPU Skia 直接渲染内存场景树（文本节点完整）；GPU 路径经 GRX 二进制序列化到 Rust，编辑器富文本/canvas 绘制指令未完全覆盖，导致 GPU 截图三区布局完整但文字未显示。这正是"CPU 通过≠GPU 正确"的实证——已作为 P1 后续协议覆盖工作记录，不用 CPU 结果冒充 GPU 通过。
+- **环境无 Vulkan ICD 时**：wgpu 用 llvmpipe/软件 adapter 仍可跑真实管线；完全无 adapter 则 `gx_offscreen_available()` 返回 0，GPU 测试 skip（不回退 CPU）。
 
 ## 协议与扩展
 
-- 协议定义在 `gox-core/runtime/probe`（纯 Go，只依赖 gxscene）：`Driver` 接口 +
-  `Snapshot/TreeNode/Layout/Action/Assertion/DiffResult` + 断言引擎 + Golden diff 引擎。
-- 新增后端：实现 `probe.Driver` 的 5 个方法（Name/Capabilities/Load/Snapshot/Apply/Close），
-  在 `newDriver` 注册即可。
+- 协议定义在 `gox-core/runtime/probe`（纯 Go，只依赖 gxscene）：
+  - `Driver` 五方法 + 可选 `AppDriver`（LoadApp/Trace/Resources/Resize/WaitIdle）；
+  - `Snapshot/TreeNode/Action/Assertion/DiffResult/RenderTrace/ResourceStats`；
+  - `OffscreenConfig/DeterminismConfig/RenderMode` + 真实 app 注册表 `RegisterApp/Apps`；
+  - 断言引擎 + Golden diff 引擎。
+- 新增后端：实现 `probe.Driver`（+可选 `AppDriver`），在 `newDriver` 注册即可。
 - 输出全部为 JSON，便于 CLI / HTTP 服务 / MCP 工具消费。
+- **架构约束**（写进 `offscreen.go` 包注释）：不重造 Layout、不 Mock Renderer、不绕过组件生命周期/响应式、GPU 走真实路径、固定时钟/字体/DPI/尺寸、Offscreen 与正常窗口共享绘制逻辑。

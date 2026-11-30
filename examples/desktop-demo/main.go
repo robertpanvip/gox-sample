@@ -4,13 +4,20 @@
 package main
 
 import (
+	"encoding/json"
+	"flag"
 	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	skia "github.com/robertpanvip/gox-backend-skia"
 	rb "github.com/robertpanvip/gox-backend-rust"
 	gxapp "github.com/robertpanvip/gox-core/runtime/app"
+	"github.com/robertpanvip/gox-core/runtime/probe"
 	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/runtime/signal"
 	widgets "github.com/robertpanvip/gox-core/widgets"
-	"time"
 )
 
 // Brand 品牌标题（业务专属，不进通用控件库）。
@@ -19,18 +26,26 @@ func Brand(props gxscene.Props) *gxscene.Instance {
 }
 
 func main() {
+	// Offscreen 模式：无显示器下用 Skia CPU 离屏渲染真实场景树，产出截图+
+	// 节点树+布局+Render Trace。走完整 gxapp 生命周期，与桌面模式同一份 build。
+	offscreen := flag.Bool("offscreen", false, "以 Offscreen 模式运行（无显示器，输出截图与诊断）")
+	outDir := flag.String("out", ".", "Offscreen 输出目录")
+	flag.Parse()
+
 	var count = signal.New(42)
 	var name = signal.New("operator")
 	doubled := signal.Computed(func() int { return count() * 2 })
 	loadPct := signal.Computed(func() int { return (count() % 50) * 2 })
 
-	// 模拟实时数据流：每 1.4 秒 +1
-	go func() {
-		for {
-			time.Sleep(1400 * time.Millisecond)
-			count(count() + 1)
-		}
-	}()
+	// 模拟实时数据流：每 1.4 秒 +1。Offscreen 下不启动，保证截图可重复。
+	if !*offscreen {
+		go func() {
+			for {
+				time.Sleep(1400 * time.Millisecond)
+				count(count() + 1)
+			}
+		}()
+	}
 
 	// V2 后端装配（阶段 4 切换）：Rust 渲染 + winit 窗口，替代原 GLFW+Skia glwindow。
 	// V2 接入层装配：gx.use(Backend) → Use(接口值) + 逐窗 Render；后端按
@@ -83,6 +98,14 @@ func main() {
 				})
 			}})
 		})
+	}
+
+	if *offscreen {
+		if err := runOffscreen(build, *outDir); err != nil {
+			fmt.Fprintln(os.Stderr, "offscreen 失败:", err)
+			os.Exit(1)
+		}
+		return
 	}
 
 	app, err := handle.Render(build, gxapp.WindowConfig{Title: "PULSE Dashboard", Width: 760, Height: 640})
@@ -141,4 +164,47 @@ func findNodeIn(n *gxscene.Node, id string) *gxscene.Node {
 // focusedInput 从当前帧取回聚焦的输入框节点。
 func focusedInput(app *gxapp.App) *gxscene.Node {
 	return widgets.FocusedInputIn(app.Instance().Root())
+}
+
+// runOffscreen 用 Skia CPU 离屏渲染真实 PULSE 场景树，输出截图与结构化诊断。
+// 关键点：复用本文件同一个 build 闭包——不是另写的测试组件；经 probe.AppDriver
+// 的 LoadApp 走 gxapp.OpenWith + app.Render 完整生命周期（组件副作用/响应式接线
+// 全部发生），再由同一套 Skia 光栅绘制，最后 readback 像素。
+func runOffscreen(build func() any, outDir string) error {
+	if err := os.MkdirAll(outDir, 0755); err != nil {
+		return err
+	}
+	bp := &probe.AppBlueprint{
+		Name: "desktop-demo", Title: "PULSE Dashboard",
+		Width: 760, Height: 640, Kind: "gx", Build: build,
+	}
+	// 固定时钟 + DPR，保证跨次截图可重复。
+	cfg := probe.OffscreenConfig{
+		Mode:        probe.RenderModeCPURaster,
+		Width:       760, Height: 640,
+		App:         "desktop-demo",
+		Determinism: probe.DeterminismConfig{FixedClockUnixNano: 1700000000000000000, DPR: 1},
+	}
+	driver := skia.NewProbeDriver()
+	defer driver.Close()
+	if err := driver.LoadApp(bp, cfg); err != nil {
+		return err
+	}
+	pngPath := filepath.Join(outDir, "pulse-offscreen.png")
+	snap, err := driver.Snapshot(probe.SnapshotOpts{
+		Screenshot: true, PNGPath: pngPath, WithTree: true,
+	})
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(snap, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(outDir, "pulse-offscreen.json"), append(data, '\n'), 0644); err != nil {
+		return err
+	}
+	fmt.Printf("offscreen ok: backend=%s mode=%s frames=%d nodes=%d png=%s sha=%s\n",
+		snap.Backend, snap.Mode, snap.Frames, len(snap.Tree), snap.PNGPath, snap.PNGSha256)
+	return nil
 }
