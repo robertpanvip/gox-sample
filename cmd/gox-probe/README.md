@@ -93,6 +93,39 @@ go run ./cmd/gox-idea -offscreen -gpu -out ./_offscreen
 | `TestIdeaOffscreenGPU_RealAppTextAssertion` | GPU 截图缺字（曾出现的真实缺陷） | GPU 模式文本锚点 + 截图哈希；无 adapter 明确 skip 不回退 |
 | `TestIdeaOffscreenCPUGPU_TextParity` | 两渲染模式内容不一致 | CPU/GPU 文本锚点集合一致性 |
 
+**严格交互因果断言**（`examples/desktop-demo/interaction_probe_test.go`，PULSE 看板）：
+不满足于「点完没崩」，而是用 `probe.AssertTextAt` 锁定**跨区域因果**——点击左下的按钮，
+上方对应数值必须精确变成推导值，无关区域必须保持不变：
+
+| 用例 | 验证的因果 |
+|---|---|
+| `TestPulseInteractionBoostAndReset` | 点 `+BOOST` → REQUESTS 42→52、THROUGHPUT 84→104、LOAD 84%→4%、UPTIME 不变；点 `-RESET` → 全部精确回滚 |
+| `TestPulseInteractionClear` | 点 `CLEAR` → 输入框变 placeholder、问候语 `operator` 消失、数值卡片不受影响 |
+| `TestPulseInteractionIsDeterministic` | 同一交互序列跑两次，终态截图逐像素一致（交互也确定，不只是首屏） |
+
+位置化断言用 `probe.AssertTextAt(snap, x, y, want)`：在无稳定名称的真实 UI 上，
+「某坐标区域的文本精确等于 X」就是可靠判据——这正是「左边点了、右边应该是什么样」的可执行表达。
+
+**IDE 的交互因果**（`cmd/gox-idea/interaction_probe_test.go`）：
+- `TestIdeaInteractionOpenFileTab`：点左侧项目树的 `02_counter.gx` → 顶部标签栏必须精确出现
+  `02 Counter.gx`，且原 `01 Hello GX.gx` 标签不受影响；
+- `TestIdeaInteractionOpenFileTabDeterministic`：连续点两个文件，终态节点树可重复。
+  Golden 忽略 `gx-anchor-id`（运行时计数器）与 `color`（标签激活态属交互状态而非渲染内容），
+  kind/text/rect/其余 props 严格比对。
+
+跨两个 app 的交互断言都遵循同一原则：**只验因果与内容，不被无关 UI 状态误伤，
+但也不把真实缺陷当"无关状态"忽略掉**。下面就是一个反例——严格断言抓出的真实 bug：
+
+> **标签激活高亮不跟随（已修复）**：`TestIdeaInteractionOpenFileTabDeterministic` 最初失败于
+> `color` 跨会话漂移（`#f5f5f7` vs `#a1a1a6`）。定位到 `ui.tabItem` 把 `act/tone/bg`
+> 在 build 时静态求值：`SwitchTab` 只改 `activeTabName` signal、`tabs` 列表不变时
+> `For` 不重建 item，高亮就停在 build 那一刻——表现为「点了别的标签，旧标签仍亮着」。
+> 修复为把 `tone/bg` 做成响应式 getter（随 `activeTabName` 更新）。缺陷注入验证过：
+> 把修复临时回退成静态求值，激活色断言与确定性断言都会失败。
+>
+> 教训：`gx-anchor-id` 这类运行时计数器可以正当地从 Golden 忽略；但 `color` 反映的是
+> 真实渲染状态，跨会话不一致必须先查根因，绝不能一键忽略了事。
+
 要点：
 - **真实 app 树无稳定身份**（无 gx-name、节点 ID 全局递增、`gx-anchor-id` 是运行时 popover 计数器），
   故 Golden 用 `DiffTreeByOrder` 按 DFS 顺序对齐比较 kind/text/rect/props，并显式忽略 `gx-anchor-id`；

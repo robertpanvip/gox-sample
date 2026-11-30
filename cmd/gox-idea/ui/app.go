@@ -1246,18 +1246,28 @@ func editorTabBar() *gxscene.Instance {
 }
 
 // tabItem 单个编辑器标签：激活高亮 + 点击切换 + 关闭。
+//
+// 激活态必须响应式绑定 activeTabName：tone/bg 若在这里静态求值，切换标签只改
+// activeTabName signal、tabs 列表不变时 For 不会重建 item，标签高亮会停留在
+// build 那一刻的状态（表现为「点了别的标签但旧的仍亮着」）。用 getter 传给
+// widgets.Text 与 Style，让 color/background 随 activeTabName 动态更新。
 func tabItem(name func() string) *gxscene.Instance {
-	act := name() == activeTabName()
-	tone := "muted"
-	bg := chromeBg()
-	if act {
-		tone = "text"
-		bg = canvasBg()
+	tone := func() string {
+		if name() == activeTabName() {
+			return "text"
+		}
+		return "muted"
+	}
+	bg := func() string {
+		if name() == activeTabName() {
+			return canvasBg()
+		}
+		return chromeBg()
 	}
 	return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpEvent, Key: "onClick", Slot: 0}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 1}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 2}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 3}, gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpEvent, Key: "onClick", Slot: 4}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 5}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 6}, gxscene.Op{Code: gxscene.OpClose}, gxscene.Op{Code: gxscene.OpClose}}, N: 7}, func() any { return func() { SwitchTab(name()) } }, func() any {
-		return gxscene.Style{FlexDirection: "row", AlignItems: "center", Gap: "8", Height: "31", Padding: "0 12", Background: bg, BorderWidth: widgets.HairlineWidth, Border: borderColor(), Cursor: "pointer"}
+		return gxscene.Style{FlexDirection: "row", AlignItems: "center", Gap: "8", Height: "31", Padding: "0 12", Background: bg(), BorderWidth: widgets.HairlineWidth, Border: borderColor(), Cursor: "pointer"}
 	}, func() any { return widgets.Icon(gxscene.Props{"name": "doc", "size": 14, "tone": "blue"}) }, func() any {
-		return widgets.Text(gxscene.Props{"value": name(), "size": widgets.FontFootnote, "tone": tone})
+		return widgets.Text(gxscene.Props{"value": name(), "size": widgets.FontFootnote, "tone": func() any { return tone() }})
 	}, func() any { return func() { CloseTab(name()) } }, func() any {
 		return gxscene.Style{Width: "16", Height: "16", AlignItems: "center", JustifyContent: "center", Cursor: "pointer", BorderRadius: "8", Hover: &gxscene.Style{Background: widgets.UseToken("panelalt")()}}
 	}, func() any { return widgets.Icon(gxscene.Props{"name": "close", "size": 12, "tone": "muted"}) })

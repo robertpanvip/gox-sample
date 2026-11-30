@@ -4,8 +4,9 @@
 # 在无显示器/CI 环境跑真实 GX 应用（desktop-demo / gox-idea）的
 # CPU + GPU 两种离屏模式。与旧版「只检查 PNG 文件存在」不同，本版：
 #   1. 跑 gox-idea 与 desktop-demo 两个真实 app 的 probe 断言套件（文本锚点 /
-#      布局 / Trace 文字绘制 / 固定时钟 Golden Diff / CPU-GPU 文本一致性）——
-#      真正能抓住丢字、节点缺失、布局崩溃、非确定性；
+#      布局 / Trace 文字绘制 / 固定时钟 Golden Diff / CPU-GPU 文本一致性 /
+#      严格交互因果：点左侧→右侧精确联动）——真正能抓住丢字、节点缺失、
+#      布局崩溃、非确定性、交互链路断裂；
 #   2. 仍产出截图与结构化诊断供人工查看；
 #   3. CPU 与 GPU 分别报告，无 GPU adapter 时 GPU 明确 skip（不回退 CPU）。
 #
@@ -48,8 +49,9 @@ run_assert_suite() { # app pkg test-regex
     grep '^--- FAIL\|offscreen_probe_test.go:' "$logfile" | head -20
   fi
 }
-run_assert_suite gox-idea      ./cmd/gox-idea/         'TestIdeaOffscreen'
-run_assert_suite desktop-demo  ./examples/desktop-demo/ 'TestPulseOffscreen'
+# 两 app 均含：首屏渲染断言 + 严格交互因果断言（跨区联动），用位置化文本断言。
+run_assert_suite gox-idea      ./cmd/gox-idea/         'TestIdeaOffscreen|TestIdeaInteraction'
+run_assert_suite desktop-demo  ./examples/desktop-demo/ 'TestPulseOffscreen|TestPulseInteraction'
 
 # ---- 2. 保留截图产物（供人工查看 + 与旧报告兼容）----
 log "=== 离屏截图产物 ==="
