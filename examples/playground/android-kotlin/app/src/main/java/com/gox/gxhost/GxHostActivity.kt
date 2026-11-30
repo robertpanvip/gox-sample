@@ -30,7 +30,9 @@ class GxHostActivity : Activity() {
     private lateinit var surface: GxSurfaceView
     private lateinit var diagView: TextView
     private val diagHandler = Handler(Looper.getMainLooper())
-    private var diagVisible = true
+    // 诊断浮层默认隐藏：正常使用时界面干净；点屏幕任意位置切换显示。
+    // （GX 应用自己的「诊断」按钮走它自己的模态框，与此浮层互不干扰。）
+    private var diagVisible = false
     private val diagRunnable = object : Runnable {
         override fun run() {
             if (diagVisible) diagView.text = GxNative.selfDiag()
@@ -57,13 +59,17 @@ class GxHostActivity : Activity() {
                 FrameLayout.LayoutParams.MATCH_PARENT,
             ))
         }
-        // 黑屏自证覆盖层：系统 TextView 绘制，不依赖 V2。长按 SurfaceView 切换显示，
+        // 黑屏自证覆盖层：系统 TextView 绘制，不依赖 V2。默认隐藏，点屏幕切换显示；
         // 帧链路状态 + 渲染诊断直接可见，用户截图即可定位，无需数据线/logcat。
         diagView = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.argb(160, 0, 0, 0))
             setPadding(12, 12, 12, 12)
+            visibility = View.GONE
+            // 点浮层自身也能切换（否则浮层区域会吃掉触摸，点不到底层 surface）。
+            isClickable = true
+            setOnClickListener { toggleDiag() }
         }
         root.addView(diagView, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -75,11 +81,8 @@ class GxHostActivity : Activity() {
         // 系统 IME 弹出时调整布局，避免遮挡编辑区。
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
-        // 单击切换诊断覆盖层；长按切 GX 自绘键盘。诊断层默认可见（黑屏自证）。
-        surface.setOnClickListener {
-            diagVisible = !diagVisible
-            diagView.visibility = if (diagVisible) View.VISIBLE else View.GONE
-        }
+        // 单击切换诊断覆盖层（默认隐藏，点一次显示、再点隐藏）；长按切 GX 自绘键盘。
+        surface.setOnClickListener { toggleDiag() }
         surface.setOnLongClickListener {
             val enabled = !imeEnabled
             setImeEnabled(enabled)
@@ -94,6 +97,13 @@ class GxHostActivity : Activity() {
     override fun onDestroy() {
         diagHandler.removeCallbacks(diagRunnable)
         super.onDestroy()
+    }
+
+    /** 切换诊断浮层显示（点屏幕或点浮层自身均可触发）。 */
+    private fun toggleDiag() {
+        diagVisible = !diagVisible
+        diagView.visibility = if (diagVisible) View.VISIBLE else View.GONE
+        if (diagVisible) diagView.text = GxNative.selfDiag()
     }
 
     private var imeEnabled = true
