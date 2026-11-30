@@ -25,6 +25,10 @@ import (
 // gxAppIface 是 bridge 依赖的应用窄接口（*gxapp.App 满足）。
 type gxAppIface interface {
 	Instance() *gxscene.Instance
+	// FlushInteractive 在离散交互事件处理末尾同步提交已预约的帧，
+	// 消除「点下去慢一拍」（signal 重绘走 FrameClock 排队、active 走 winit
+	// request_redraw，两者错开一帧）。无变化时内部 no-op。
+	FlushInteractive()
 }
 
 type ideBridge struct {
@@ -72,6 +76,13 @@ func (b *ideBridge) dispatch(ev rb.InputEvent) {
 		b.onIMECommit(ev)
 	case "backspace":
 		ui.EditorBackspace()
+	}
+	// 离散交互事件处理完毕：把本轮 signal 变化预约的帧当场同步提交，
+	// 与 Rust 端 active/hover 的 request_redraw 汇入同一轮 RedrawRequested，
+	// 消除「点下去慢一拍」。pointer_move 高频但仅在拖拽写 signal 时才有 pending，
+	// 无变化时 FlushInteractive 是 no-op，不破坏静止零绘制。
+	if b.app != nil {
+		b.app.FlushInteractive()
 	}
 }
 
