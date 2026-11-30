@@ -206,10 +206,16 @@ XDG_RUNTIME_DIR=/tmp/runtime-root ./scripts/offscreen-regression.sh
 "点了 File、弹出的也是 File 菜单，但高亮不在 File 上"。已改为 `func() string` getter，
 与之前 `tabItem` 的同款修复一致。
 
+**全量重建路径也已覆盖**：`TestPopoverSurviveFullRebuild` 用 `ProbeDriver.Reload()`
+（走真实 `app.Render(Playground)`：teardownTree + 新树 + needsFullSync）复现桌面端
+"主题切换/Run/分隔条拖拽"那条全量重建路径。菜单打开时全量重建两次，浮层仍精确贴在
+所点 trigger 下方——证明 Popover 的全局递增 uid 在同一次 build 内自洽，重建不导致锚点失配。
+`Reload` 是 ProbeDriver 的具体方法（未加入 AppDriver 接口，不影响其它后端实现者）。
+
 诚实边界：CPU/GPU 两套后端的 `place_overlay` 算法已逐行核对一致；受控离屏环境下
-（逐个点击、连续切换、打开后 resize）浮层定位全部正确，未稳定复现用户手动偶发的错位。
-该场景已被剧本测试 + 两轮缺陷注入固化；若再次出现，请提供具体窗口尺寸/点击菜单/弹出位置，
-据此再加步骤继续抓。
+（逐个点击、连续切换、打开后 resize、菜单打开时全量重建）浮层定位全部正确，未稳定复现
+用户手动偶发的错位。该场景已被剧本测试 + 两轮缺陷注入固化；若再次出现，请提供具体窗口
+尺寸/点击菜单/弹出位置，据此再加步骤继续抓。
 
 ## 已知差异（诚实记录，不掩盖）
 

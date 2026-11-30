@@ -133,3 +133,35 @@ func TestPopoverPosition(t *testing.T) {
 	ideClick(t, p, menuOverlaySteps[0].x, menuOverlaySteps[0].y)
 	assertOverlayAt(t, p, "步骤9:重开 File", menuOverlaySteps[0].anchorX, menuOverlaySteps[0].anchorY)
 }
+
+// TestPopoverSurviveFullRebuild 复现用户指出的"全量重建"路径：桌面端主题切换/
+// Run/分隔条拖拽会调 app.Render(Playground) 重建整棵树。若此时菜单正打开，
+// Popover 的 uid 全局递增，验证浮层仍能贴住所点 trigger，不因重建而锚点失配。
+func TestPopoverSurviveFullRebuild(t *testing.T) {
+	p := ideSession(t)
+	defer p.Close()
+
+	// 步骤1：点开靠右的 Run 菜单（最易暴露错位）。
+	s := menuOverlaySteps[3]
+	ideClick(t, p, s.x, s.y)
+	assertOverlayAt(t, p, "步骤1:点开 Run", s.anchorX, s.anchorY)
+
+	// 步骤2：菜单打开状态下，模拟主题切换触发 app.Render 全量重建。
+	if err := p.Reload(); err != nil {
+		t.Fatalf("步骤2 全量重建失败: %v", err)
+	}
+	// 重建后菜单应保持打开（OpenMenu 是全局 signal，不随树重建复位），
+	// 浮层仍须精确贴在 Run 下方。
+	assertOverlayAt(t, p, "步骤2:全量重建后", s.anchorX, s.anchorY)
+
+	// 步骤3：重建后再点另一个菜单，切换仍正确。
+	s2 := menuOverlaySteps[0]
+	ideClick(t, p, s2.x, s2.y)
+	assertOverlayAt(t, p, "步骤3:重建后切到 File", s2.anchorX, s2.anchorY)
+
+	// 步骤4：再次全量重建，浮层仍在 File 下方。
+	if err := p.Reload(); err != nil {
+		t.Fatalf("步骤4 全量重建失败: %v", err)
+	}
+	assertOverlayAt(t, p, "步骤4:再重建后", s2.anchorX, s2.anchorY)
+}
