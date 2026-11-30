@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# GX Offscreen 回归（P0/P1 基础设施）。
+# GX Offscreen 回归（P0/P1 基础设施 + 真实 app 断言套件）。
 #
 # 在无显示器/CI 环境跑真实 GX 应用（desktop-demo / gox-idea）的
-# CPU + GPU 两种离屏模式，产出截图 + 结构化诊断 + 汇总报告。
+# CPU + GPU 两种离屏模式。与旧版「只检查 PNG 文件存在」不同，本版：
+#   1. 跑 gox-idea 的 probe 断言套件（文本锚点 / 布局 / Trace 文字绘制 /
+#      固定时钟 Golden Diff / CPU-GPU 文本一致性）——真正能抓住丢字、
+#      节点缺失、布局崩溃、非确定性；
+#   2. 仍产出截图与结构化诊断供人工查看；
+#   3. CPU 与 GPU 分别报告，无 GPU adapter 时 GPU 明确 skip（不回退 CPU）。
 #
 # 用法：
 #   XDG_RUNTIME_DIR=/tmp/runtime-root ./scripts/offscreen-regression.sh [输出目录]
-#
-# 约束：
-#   - 不依赖真实显示器；固定时钟/DPR 保证截图可重复；
-#   - CPU (cpu-raster) 与 GPU (gpu-offscreen) 分别跑、分别报告，互不替代；
-#   - 无 GPU adapter 时 GPU 用例标记 skip（不回退 CPU、不算通过）。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,55 +20,71 @@ mkdir -p "$OUT"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-root}"
 mkdir -p "$XDG_RUNTIME_DIR"
 
-# 报告用 TSV 累积：app<TAB>mode<TAB>status<TAB>detail
 REPORT_TSV="$OUT/.cases.tsv"
 : > "$REPORT_TSV"
 
 log() { printf '[offscreen] %s\n' "$*"; }
 
-run_case() {
+record() { # app mode status detail
+  printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" >> "$REPORT_TSV"
+}
+
+# ---- 1. 真实 app 的 probe 断言套件（核心判据）----
+log "=== probe 断言套件（真实 gox-idea app）==="
+TEST_LOG="$OUT/probe-assertions.log"
+(cd "$ROOT" && XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+   go test ./cmd/gox-idea/ -run 'TestIdeaOffscreen' -v -count=1) > "$TEST_LOG" 2>&1
+TEST_RC=$?
+PASS_N="$(grep -c '^--- PASS' "$TEST_LOG")"
+if [[ $TEST_RC -eq 0 ]]; then
+  record gox-idea probe-assertions PASS "all ${PASS_N} cases passed"
+  log "PASS probe 断言套件 (${PASS_N} 用例)"
+else
+  record gox-idea probe-assertions FAIL "$(grep '^--- FAIL' "$TEST_LOG" | head -3 | tr '\n' ' ')"
+  log "FAIL probe 断言套件，失败项："
+  grep '^--- FAIL\|offscreen_probe_test.go:' "$TEST_LOG" | head -20
+fi
+
+# ---- 2. 保留截图产物（供人工查看 + 与旧报告兼容）----
+log "=== 离屏截图产物 ==="
+log "编译真实应用..."
+(cd "$ROOT/examples/desktop-demo" && go build -o "$OUT/.desktop-demo" .) || { echo "desktop-demo 编译失败" >&2; exit 1; }
+(cd "$ROOT/cmd/gox-idea" && go build -o "$OUT/.gox-idea" .) || { echo "gox-idea 编译失败" >&2; exit 1; }
+
+run_capture() {
   local app="$1" mode="$2"; shift 2
   local dir="$OUT/$app-$mode"
   mkdir -p "$dir"
-  log "RUN  $app / $mode"
+  log "CAPTURE $app / $mode"
   local out
   if out="$("$@" 2>&1)"; then
-    local png count mode_seen
+    local png sha
     png="$(find "$dir" -name '*.png' -print -quit)"
-    count="$(grep -c '"kind":' "$dir"/*.json 2>/dev/null | head -1 | cut -d: -f2)"
-    mode_seen="$(grep -o '"mode": "[^"]*"' "$dir"/*.json 2>/dev/null | head -1)"
+    sha="$(python3 -c "import json,glob,sys; fs=glob.glob('$dir/*.json'); print(json.load(open(fs[0])).get('sha256','') if fs else '')" 2>/dev/null)"
     if [[ -n "$png" ]]; then
-      printf '%s\t%s\tPASS\t%s | %s\n' "$app" "$mode" "$mode_seen" "$png" >> "$REPORT_TSV"
+      record "$app" "$mode" PASS "$sha | $png"
       log "PASS $app / $mode ($png)"
     else
-      printf '%s\t%s\tFAIL\t无 PNG 产物\n' "$app" "$mode" >> "$REPORT_TSV"
+      record "$app" "$mode" FAIL "无 PNG 产物"
       log "FAIL $app / $mode (无 PNG)"
     fi
   else
-    # GPU 用例无 adapter：明确 skip，不算通过也不算失败。
     if echo "$out" | grep -q "无 GPU adapter\|no GPU adapter"; then
-      printf '%s\t%s\tSKIP\t无 GPU adapter（不回退 CPU）\n' "$app" "$mode" >> "$REPORT_TSV"
+      record "$app" "$mode" SKIP "无 GPU adapter（不回退 CPU）"
       log "SKIP $app / $mode (无 GPU adapter)"
     else
-      printf '%s\t%s\tFAIL\t%s\n' "$app" "$mode" "$(echo "$out" | tail -2 | tr '\n' ' ')" >> "$REPORT_TSV"
+      record "$app" "$mode" FAIL "$(echo "$out" | tail -2 | tr '\n' ' ')"
       log "FAIL $app / $mode"
       echo "$out" | tail -15
     fi
   fi
 }
 
-log "编译真实应用..."
-(cd "$ROOT/examples/desktop-demo" && go build -o "$OUT/.desktop-demo" .) || { echo "desktop-demo 编译失败" >&2; exit 1; }
-(cd "$ROOT/cmd/gox-idea" && go build -o "$OUT/.gox-idea" .) || { echo "gox-idea 编译失败" >&2; exit 1; }
+run_capture desktop-demo cpu-raster "$OUT/.desktop-demo" -offscreen -out "$OUT/desktop-demo-cpu-raster"
+run_capture gox-idea      cpu-raster "$OUT/.gox-idea"      -offscreen -out "$OUT/gox-idea-cpu-raster"
+run_capture gox-idea      gpu-offscreen "$OUT/.gox-idea"   -offscreen -gpu -out "$OUT/gox-idea-gpu-offscreen"
 
-log "=== CPU Offscreen (cpu-raster) ==="
-run_case desktop-demo cpu-raster "$OUT/.desktop-demo" -offscreen -out "$OUT/desktop-demo-cpu-raster"
-run_case gox-idea      cpu-raster "$OUT/.gox-idea"      -offscreen -out "$OUT/gox-idea-cpu-raster"
-
-log "=== GPU Offscreen (gpu-offscreen) ==="
-run_case gox-idea      gpu-offscreen "$OUT/.gox-idea" -offscreen -gpu -out "$OUT/gox-idea-gpu-offscreen"
-
-# 生成 JSON 报告。
+# ---- 3. 生成 JSON 报告 ----
 python3 - "$REPORT_TSV" "$OUT/offscreen-report.json" <<'PY'
 import json, sys, collections
 tsv, out = sys.argv[1], sys.argv[2]
@@ -87,6 +103,7 @@ report = {
     "skipped": summary.get("SKIP", 0),
     "ok": summary.get("FAIL", 0) == 0,
     "notes": [
+        "probe-assertions 用例是核心判据：文本锚点/布局/Trace 文字绘制/Golden Diff/CPU-GPU 一致性，能抓丢字等真实缺陷",
         "CPU(cpu-raster) 与 GPU(gpu-offscreen) 分别执行，不相互替代：CPU 通过不代表 GPU 正确",
         "gox-term 为 bubbletea 终端 TUI，非 GX 场景树应用，明确排除 Offscreen",
     ],

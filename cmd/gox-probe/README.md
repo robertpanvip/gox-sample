@@ -81,6 +81,33 @@ go run ./cmd/gox-idea -offscreen -gpu -out ./_offscreen
 | **gox-idea** (IDE) | GX 场景树 | ✅ 完整（三区布局 + 文字） | ✅ 完整（三区布局 + 语法高亮代码 + 文件名 + 状态栏） | CPU/GPU 截图可比；详见下方 |
 | **gox-term** | bubbletea 终端 TUI | ❌ 明确排除 | ❌ 明确排除 | 见下节 |
 
+### 真实 app 的 probe 断言套件（自动抓缺陷，不只看 PNG）
+
+`cmd/gox-idea/offscreen_probe_test.go` 用 `probe.AppDriver` 加载**真实** `ui.Playground()`，
+把回归从「截图文件存在」升级为「结构化断言真正通过」。这组测试让 AI/CI 无需人参与即可验证渲染正确性：
+
+| 用例 | 抓什么缺陷 | 关键手段 |
+|---|---|---|
+| `TestIdeaOffscreenCPU_RealAppAssertions` | 文字丢失、节点缺失、布局崩溃、未走真实绘制链 | 文本锚点断言 + 非零 rect 计数 + Trace `text/rich-text` 指令数 + 资源帧数 |
+| `TestIdeaOffscreenCPU_DeterministicGolden` | 非确定性渲染 | 固定时钟下两次独立会话：节点树 `DiffTreeByOrder` + 截图像素 `DiffPixels`(tol=0) |
+| `TestIdeaOffscreenGPU_RealAppTextAssertion` | GPU 截图缺字（曾出现的真实缺陷） | GPU 模式文本锚点 + 截图哈希；无 adapter 明确 skip 不回退 |
+| `TestIdeaOffscreenCPUGPU_TextParity` | 两渲染模式内容不一致 | CPU/GPU 文本锚点集合一致性 |
+
+要点：
+- **真实 app 树无稳定身份**（无 gx-name、节点 ID 全局递增、`gx-anchor-id` 是运行时 popover 计数器），
+  故 Golden 用 `DiffTreeByOrder` 按 DFS 顺序对齐比较 kind/text/rect/props，并显式忽略 `gx-anchor-id`；
+  声明式 UI 仍用按身份匹配的 `DiffTree`，两者并存、互不破坏。
+- 断言有效性由 `gox-core/runtime/probe/defect_injection_test.go` 反向证明：注入丢字/节点缺失/布局崩溃
+  三类缺陷，断言必须全部失败——防止回归套件退化成橡皮图章。
+- 回归入口 `scripts/offscreen-regression.sh` 已把该断言套件作为**核心判据**，截图产物仅作人工查看补充。
+
+```bash
+# 只跑 probe 断言套件
+XDG_RUNTIME_DIR=/tmp/runtime-root go test ./cmd/gox-idea/ -run TestIdeaOffscreen -v
+# 完整离屏回归（断言套件 + 三模式截图 + JSON 报告）
+XDG_RUNTIME_DIR=/tmp/runtime-root ./scripts/offscreen-regression.sh
+```
+
 ## gox-term 为何明确排除（不强行移植）
 
 `gox-term` 是 **bubbletea 终端 TUI**（`tea.NewProgram(...).Run()`）：渲染到 TTY 字符终端，**不产生任何 `gxscene.Node` 场景树**，不经过 GX 的 Layout 与 Backend 绘制。
