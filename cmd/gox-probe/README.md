@@ -183,6 +183,34 @@ XDG_RUNTIME_DIR=/tmp/runtime-root ./scripts/offscreen-regression.sh
 
 修复后 CPU/GPU 截图分区文字覆盖率接近（菜单 0.94、标签 0.93、文件树 0.87、编辑器 1.20），gox-idea GPU 三区布局 + 语法高亮代码 + 文件名 + 状态栏完整。这正是"CPU 通过不代表 GPU 正确、必须用像素级离屏比对才能发现"的实证。
 
+## 浮层（Popover）"点击 ↔ 弹出位置"严格剧本测试
+
+`cmd/gox-idea/popover_probe_test.go::TestPopoverPosition` 按正常操作流程逐步验证菜单浮层定位，
+把**每一步操作**与**这一步页面应出现的结构**写进用例，全部从真实 probe 快照读 rect：
+
+- 步骤1 初始页面无浮层；步骤2~5 依次点开 File/Edit/View/Run，每步浮层必须精确贴在该 trigger 下方
+  （`gx-placement=bottom-start`：浮层 x = 锚点 x，浮层 y = 锚点底 + `gx-offset`）；
+- 步骤6~8 连续切换（不关闭直接点另一个），浮层必须跟随最后点击的 trigger，不串行、不残留；
+- 步骤9 关闭后重开，位置仍正确。
+
+核心因果断言 `assertOverlayAt` 校验三点：浮层锚点 id 能匹配到树中该 trigger 的 `gx-anchor-id`、
+浮层水平贴锚点左边、垂直贴锚点底+offset。任一不符即报"弹出位置与点击位置不对应"。
+
+缺陷注入验证（证明测试真能抓 bug、不是永远绿）：
+- 把 `menuPopup` 的 `offset` 从 2 改成 40 → 步骤2~9 全部报垂直偏差 38px；
+- 把 `placement` 从 `bottom-start` 改成 `bottom-end` → 靠右的 Run 菜单报水平偏差 165px
+  （`bottom-end` 让浮层右对齐到 trigger 左边，正是"点右边弹左边"的错位观感）。
+
+排查过程中同时发现并修复一个真实 bug：`ui/app.go::menuTrigger` 的 `tone` 是静态求值
+（build 时锁定为 `"muted"`，早于点击），导致点开菜单后 trigger 高亮不跟随——用户感知为
+"点了 File、弹出的也是 File 菜单，但高亮不在 File 上"。已改为 `func() string` getter，
+与之前 `tabItem` 的同款修复一致。
+
+诚实边界：CPU/GPU 两套后端的 `place_overlay` 算法已逐行核对一致；受控离屏环境下
+（逐个点击、连续切换、打开后 resize）浮层定位全部正确，未稳定复现用户手动偶发的错位。
+该场景已被剧本测试 + 两轮缺陷注入固化；若再次出现，请提供具体窗口尺寸/点击菜单/弹出位置，
+据此再加步骤继续抓。
+
 ## 已知差异（诚实记录，不掩盖）
 
 - **折行口径**：Rust `wrap_text` 与 Skia 测量在极窄盒（如 10px 字号的菜单项 18px 宽）上的折行判定略有差异（GPU 把 "File" 折成两行），文字仍可见，属跨后端测量精度边界，不影响可读性。

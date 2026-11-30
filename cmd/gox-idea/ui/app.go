@@ -1105,9 +1105,14 @@ func menuPopup(label string, name string, content func() *gxscene.Instance) *gxs
 }
 
 func menuTrigger(label string, name string) *gxscene.Instance {
-	tone := "muted"
-	if OpenMenu() == name {
-		tone = "text"
+	// tone 必须是 getter：OpenMenu 信号变化时 trigger 高亮要跟随。静态求值会在
+	// build 时锁定为 "muted"（菜单打开那一刻 build 早于点击），导致点了 File
+	// 弹出的却是 File 菜单、高亮却不在 File 上——用户感知为"点击与弹出/高亮不对应"。
+	tone := func() string {
+		if OpenMenu() == name {
+			return "text"
+		}
+		return "muted"
 	}
 	return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{gxscene.Op{Code: gxscene.OpElem, Arg: "div"}, gxscene.Op{Code: gxscene.OpEvent, Key: "onClick", Slot: 0}, gxscene.Op{Code: gxscene.OpDynAttr, Key: "style", Slot: 1}, gxscene.Op{Code: gxscene.OpDynChild, Slot: 2}, gxscene.Op{Code: gxscene.OpClose}}, N: 3}, func() any {
 		return func(e gxscene.EventContext) {
