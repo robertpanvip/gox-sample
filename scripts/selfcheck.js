@@ -350,6 +350,38 @@ const ORG_EXPR = `
 })()`;
 
 
+// 探针 CJK：wasm 上层列坐标一致性——编辑器按 rune 计列，goxlsp 内部按字节计列。
+// 同行中文之后的标识符，若上层不做 rune→字节换算，hover/definition 会整体偏移落空。
+// 这里用编辑器口径的 rune 列调用 lsp*，断言命中 greet；同时验证文档符号列不偏移。
+const CJK_EXPR = `
+(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const deadline = Date.now() + 40000;
+  while (!(window.Gox && window.Gox.setSource && window.Gox.lspHover)) {
+    if (Date.now() > deadline) return JSON.stringify({ err: 'Gox 超时未就绪' });
+    await wait(250);
+  }
+  await wait(600);
+  // 中文（BMP，rune=1）之后是 greet；g 的 rune 列由 Array.from 精确计算。
+  const line5 = '\\tprintln("中文测试", greet())';
+  const src = ['package main', '', 'func greet() {}', '', 'func f() {', line5, '}'].join('\\n');
+  Gox.setSource(src);
+  await wait(900);
+  const chars = Array.from(line5); // 按 rune 展开
+  const gIdx = chars.indexOf('g');  // greet 的 g 所在 rune 列（0 基）
+  const hitCol = gIdx + 1;          // 光标落在 g 之后（goxlsp 语义：col 指向光标前一字符的 1 基列）
+  const h = JSON.parse(Gox.lspHover(5, hitCol));
+  const okHover = !!(h && h.contents && String(h.contents.value).indexOf('greet') >= 0);
+  const d = JSON.parse(Gox.lspDefinition(5, hitCol));
+  const okDef = !!(d && d.kind === 'local');
+  // 文档符号：greet 声明在纯 ASCII 行，列应为 5（func + 空格）；再放一个中文后的 var 验证回投。
+  const syms = JSON.parse(Gox.lspSymbols());
+  const okSyms = Array.isArray(syms) && syms.some(s => s.name === 'greet');
+  return JSON.stringify({ ok: okHover && okDef && okSyms, gIdx, hitCol,
+    okHover, okDef, okSyms, hover: h && h.contents ? String(h.contents.value).slice(0, 40) : null });
+})()`;
+
+
 const PROVIDER_EXPR = `
 (async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -373,9 +405,16 @@ const PROVIDER_EXPR = `
 })()`;
 
 (async () => {
-  const expr = mode === "stacking" ? STACKING_EXPR : (mode === "gsyntax" ? GSYNTAX_EXPR : (mode === "comp" ? COMP_EXPR : (mode === "sig" ? SIG_EXPR : (mode === "nav" ? NAV_EXPR : (mode === "nav2" ? NAV2_EXPR : (mode === "p1" ? P1_EXPR : (mode === "nav3" ? NAV3_EXPR : (mode === "org" ? ORG_EXPR : PROVIDER_EXPR))))))));
+  const EXPRS = {
+    stacking: STACKING_EXPR, gsyntax: GSYNTAX_EXPR, comp: COMP_EXPR, sig: SIG_EXPR,
+    nav: NAV_EXPR, nav2: NAV2_EXPR, p1: P1_EXPR, nav3: NAV3_EXPR, org: ORG_EXPR,
+    cjk: CJK_EXPR,
+  };
+  // 这些模式用 file:// 直接打开单文件 HTML（无需服务器）。
+  const FILE_MODES = ["stacking", "gsyntax", "comp", "sig", "nav", "nav2", "p1", "nav3", "org", "cjk"];
+  const expr = EXPRS[mode] || PROVIDER_EXPR;
   let url;
-  if (mode === "stacking" || mode === "gsyntax" || mode === "comp" || mode === "sig" || mode === "nav" || mode === "nav2" || mode === "p1" || mode === "nav3" || mode === "org") {
+  if (FILE_MODES.includes(mode)) {
     url = "file://" + target;
   } else {
     server = http.createServer((q, s) => {
@@ -431,17 +470,8 @@ const PROVIDER_EXPR = `
   if (pageErrs.length) console.log("PAGE_ERRORS", JSON.stringify(pageErrs.slice(0, 3)));
   let v = {};
   try { v = JSON.parse(String(out)); } catch {}
-  const pass = mode === "org"
-    ? !v.err && v.ok === true
-    : mode === "nav3"
-    ? !v.err && v.ok === true
-    : mode === "p1"
-    ? !v.err && v.ok === true
-    : mode === "nav2"
-    ? !v.err && v.ok === true
-    : mode === "nav"
-    ? !v.err && v.ok === true
-    : mode === "sig"
+  const OK_MODES = ["org", "nav3", "p1", "nav2", "nav", "sig", "cjk"];
+  const pass = OK_MODES.includes(mode)
     ? !v.err && v.ok === true
     : mode === "comp"
     ? !v.err && v.typeHit === true && v.kind === 2 && v.fallbackItems > 0

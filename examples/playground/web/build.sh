@@ -57,8 +57,9 @@ elif [ ! -f toolchain/compile.wasm ] && [ -n "${TOOLCHAIN_URL:-}" ]; then
 fi
 
 echo "[2/7] 编译 Go wasm（js/wasm，含内建 LSP）..."
-# 内嵌类型层数据（goxlsp 类型诊断/类型感知补全），与 wasm 同工具链生成
-(cd ../../.. && go run ./cmd/gox-stdlib-gen)
+# 内嵌类型层数据（goxlsp 类型诊断/类型感知补全），与 wasm 同工具链生成。
+# 生成器在拆仓后迁至 gox-core/cmd/gox-stdlib-gen（原 gox/cmd 路径已失效）。
+(cd ../../../gox-core && go run ./cmd/gox-stdlib-gen)
 GOOS=js GOARCH=wasm go build -o app.wasm .
 
 echo "[3/7] 拷贝 wasm_exec.js（Go 工具链运行时胶水）..."
