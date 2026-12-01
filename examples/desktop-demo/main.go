@@ -130,6 +130,11 @@ func main() {
 	// 输入接线：Rust 侧命中/IME 事件映射到预制 Input 的受控通道（装配层只翻译，
 	// 编辑逻辑零条件编译——与 Web 端同一组 widgets 命令）。
 	win.SetDispatcher(func(ev rb.InputEvent) {
+		if os.Getenv("GX_EVLOG") != "" { fmt.Printf("[ev] kind=%q event=%q text=%q node=%q mods=%q x=%v y=%v\n", ev.Kind, ev.Event, ev.Text, ev.NodeID, ev.Mods, ev.X, ev.Y) }
+
+		// 注：X11 下字符输入走 ime_commit（winit ReceivedCharacter），key 事件
+		// 同时携带字符（原始按键）——这里不消费 key 字符，避免与 ime_commit
+		// 双重输入（实测同字符会写两遍）。GPUI 无 IME 才需要 key 透传。
 		switch ev.Kind {
 		case "ime_commit":
 			widgets.ClearPreedit() // 上屏前清掉未上屏的组字预览
@@ -143,6 +148,24 @@ func main() {
 			widgets.Focus(findNode(app, ev.NodeID))
 		case "backspace":
 			widgets.InputBackspace(focusedInput(app))
+		case "click":
+			// 点击接线：后端已做命中测试（NodeID），按 skia-gallery 同一翻译层
+			// 模式冒泡派发 onClick（此前缺失导致按钮 onClick 全部失灵）。
+			if n := findNode(app, ev.NodeID); n != nil {
+				// 点击聚焦语义（同浏览器）：点输入框聚焦，点其他区域失焦。
+				widgets.Focus(n)
+				n.DispatchBubble("onClick", gxscene.EventContext{
+					Raw: "rust-pointer",
+					Synthetic: &gxscene.SyntheticEvent{
+						Type:          gxscene.EvClick,
+						NativeName:    "onClick",
+						Target:        n,
+						CurrentTarget: n,
+						X:             float64(ev.X),
+						Y:             float64(ev.Y),
+					},
+				})
+			}
 		}
 	})
 
