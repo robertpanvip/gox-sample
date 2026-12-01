@@ -14,6 +14,15 @@ set -u
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO_ROOT"
 
+# 本仓只入库 GX 源码，编译产物 .go 不入库（见 .gitignore）。全新 clone 后
+# 源码树没有这些产物，直接 go test/build 会因缺产物符号（ui.editorState、
+# New_store 等）失败。跑测试前先重建产物——本脚本是 CI 各 module 单测与
+# 后续构建步骤的统一前置入口，在此重建可覆盖 test job 全流程。
+# 重建失败应让整个门禁失败，故不加 `|| true`。
+if [ -f "$REPO_ROOT/scripts/rebuild_generated.sh" ]; then
+  bash "$REPO_ROOT/scripts/rebuild_generated.sh"
+fi
+
 # 从 go.work 的 use (...) 块解析 module 路径（去行首空白 + ./ 前缀）。
 MODULES=$(awk '/^use[[:space:]]*\(/{f=1;next} f&&/^\)/{f=0} f{gsub(/^[[:space:]]+/,"");gsub(/^\.\//,"");if(length($0))print}' go.work)
 

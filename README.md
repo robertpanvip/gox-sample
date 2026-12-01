@@ -19,6 +19,20 @@
 
 后端只依赖 `gox-core` 的 `gxapp.Backend` 契约，`go list -deps` 确认 core 对后端零编译依赖。本仓的示例通过 `replace ... => ../gox-core` / `../gox-backend/...` 引用相邻两仓。
 
+## GX 源码与编译产物
+
+本仓**只入库 GX 源码（`.gx`）**。由 `.gx` 转译生成的同名 `.go`（如 `ui/app.go`、`rn-ports/todo/view.go`）**不入库**，已在 `.gitignore` 中列出。因此全新 clone 后源码树里没有这些产物，直接 `go build` / `go test` 会因缺少产物符号而失败。
+
+构建前先重建产物（需要相邻的 `gox-core` 仓）：
+
+```bash
+bash scripts/rebuild_generated.sh
+```
+
+该脚本从 `../gox-core` 构建 gox 编译器，把 `.gitignore` 列出的每个 `.gx` 转译回源码树原位，生成的文件被 gitignore 忽略、不会污染工作区。CI 的 test / build job 已内置这一步。若已有 gox 二进制，可用 `GOX_BIN=/path/to/gox bash scripts/rebuild_generated.sh` 跳过编译。
+
+日常改 GX 逻辑时**只改 `.gx`**，再跑重建脚本刷新产物；不要直接改产物 `.go`（下次重建会被覆盖）。
+
 ## 目录结构
 
 ```

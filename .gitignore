@@ -21,3 +21,24 @@ internal/typecheck/embedstd/_srcs/*
 __pycache__/
 *.pyc
 /_offscreen-report/
+
+# GX 编译产物：由同名 .gx 转译生成，不入库。
+# 需要时用 `gox dist <module> -out <dir>` 从源码重建，或用 `gox build a.gx -o a.go` 单文件生成。
+# 仅列出确有同名 .gx 的产物文件，手写 .go 与 *_test.go 不在此列。
+/cmd/gox-idea/ui/app.go
+/examples/playground/ui/app.go
+/examples/rn-ports/calculator/calc.go
+/examples/rn-ports/calculator/view.go
+/examples/rn-ports/card-shadow/view.go
+/examples/rn-ports/food-info-header/view.go
+/examples/rn-ports/letter-spacing-title/view.go
+/examples/rn-ports/margin-card-inset/view.go
+/examples/rn-ports/profile/view.go
+/examples/rn-ports/shop-list/view.go
+/examples/rn-ports/tictactoe/game.go
+/examples/rn-ports/tictactoe/view.go
+/examples/rn-ports/todo/todo.go
+/examples/rn-ports/todo/view.go
+/examples/rn-ports/transform-card-entry/view.go
+/examples/rn-ports/transform-rotate/view.go
+/examples/rn-ports/transform-scale-xy/view.go
