@@ -72,6 +72,40 @@ pub func TriggerRun() {
     }
 }
 
+// ---- DEV 模式：源码编辑后自动热更新预览 ----
+// DevMode 标识是否启用 DEV 热更新（装配层按 -dev 启动参数设置）。
+// 状态栏据此显示 [DEV]，用户可随时确认热更新是否生效。
+pub sig devMode = false
+
+pub func SetDevMode(v bool) { Signal.batch(func() { devMode = v }) }
+pub func IsDevMode() bool   { return devMode }
+
+// lastDevErr 去重：DEV 自动重载频率高，同一错误不反复刷终端。
+var lastDevErr string
+
+// TriggerDevRun 由装配层防抖后调用：走与手动 Run 相同的解释链路，
+// 但不打 "Run" 终端标记（避免自动重载污染手动运行的输出分隔）。
+pub func TriggerDevRun() {
+    if runHandler == nil { return }
+    Signal.batch(func() { runningSig = true })
+    runHandler()
+}
+
+// SetRunSoftError 用于 DEV 自动重载：解释失败时保留上一次成功的预览实例，
+// 只更新错误状态。这样打字中途的语法残缺不会把预览清空、也不会让画面闪回
+// 预编译 demo——直到下一次合法源码到来才替换。
+pub func SetRunSoftError(err string) {
+    if err == "" { return }
+    runErr = err
+    if err != lastDevErr {
+        terminalState.Println("✗ [DEV] " + err + "（保留上次预览）")
+        lastDevErr = err
+    }
+    Signal.batch(func() { runningSig = false })
+}
+
+pub func ClearDevError() { lastDevErr = "" }
+
 // SetRunResult 由装配层在解释完成后调用；inst=nil 表示回落到预编译 demo。
 pub func SetRunResult(inst *gxscene.Instance, err string) {
     runInstance = inst
@@ -87,7 +121,10 @@ pub func SetRunResult(inst *gxscene.Instance, err string) {
 
 // RunInfo 返回运行状态文本（给状态栏展示）。
 pub func RunInfo() string {
-    if runErr != "" { return "运行错误: " + runErr }
+    prefix := ""
+    if devMode { prefix = "[DEV 热更新] " }
+    if runErr != "" { return prefix + "运行错误: " + runErr }
+    if devMode { return prefix + "编辑即预览 · 改代码自动刷新" }
     if runInstance != nil { return "已运行 · 解释执行当前源码" }
     return "预览模式 · 点击 Run 解释当前源码"
 }
@@ -216,6 +253,29 @@ pub func CloseTab(name string) {
     }
 }
 
+// ActiveTabDiskPath 当前激活标签对应的磁盘文件路径；示例/未关联文件返回空。
+// DEV 文件监听据此决定要盯住哪个文件。
+pub func ActiveTabDiskPath() string {
+    name := activeTabName
+    if name == "" { return "" }
+    return tabPaths[name]
+}
+
+// ApplyExternalEdit 外部编辑器改动了磁盘文件：若该文件正是当前激活标签，
+// 把新内容灌入编辑器内存（同时更新 tabSources，避免切走再切回被旧缓存覆盖），
+// 返回是否实际应用。内容无变化返回 false，避免文件监听的空转触发热更新。
+// 注意：调用方须在 UI 线程（经 win.Post）调用——内部会写 signal。
+pub func ApplyExternalEdit(path string, content string) bool {
+    name := activeTabName
+    if name == "" || tabPaths[name] != path { return false }
+    if EditorText() == content { return false }
+    tabSources[name] = content
+    Signal.batch(func() {
+        EditorSetText(content)
+    })
+    return true
+}
+
 pub func CloseAllTabs() {
     for len(tabs) > 0 {
         CloseTab(tabs[0])
@@ -280,7 +340,7 @@ func TerminalView() *gxscene.Instance {
         >
             {bottomTabItem("Terminal")}{bottomTabItem("Run")}{bottomTabItem("Problems")}
             <div style={{ flexGrow: 1 }}/>
-            {widgets.Text(gxscene.Props{"value": terminalLines(), "size": termTabSize, "tone": "muted"})}
+            {widgets.Text(gxscene.Props{"value": func() any { return terminalLines() }, "size": termTabSize, "tone": "muted"})}
             <div
                 onClick={() => ToggleTerminal()}
                 testid={"tb-bottom-close"}
@@ -293,9 +353,9 @@ func TerminalView() *gxscene.Instance {
             style={{ background: canvasBg(), padding: "6 12", height: terminalHeightPx(), overflow: "auto", fontSize: termTabSize, fontFamily: termOutFont, color: widgets.UseToken("success")() }}
         >
             if bottomTab == "Problems" {
-                {widgets.Text(gxscene.Props{"value": problemsText(), "size": termTabSize, "tone": "muted"})}
+                {widgets.Text(gxscene.Props{"value": func() any { return problemsText() }, "size": termTabSize, "tone": "muted"})}
             } else {
-                {widgets.Text(gxscene.Props{"value": terminalText(), "size": termTabSize, "tone": "muted"})}
+                {widgets.Text(gxscene.Props{"value": func() any { return terminalText() }, "size": termTabSize, "tone": "muted"})}
             }
         </div>
     </div>
@@ -439,7 +499,7 @@ func sampleRow(i int) *gxscene.Instance {
         }}
         onClick={() => loadSample(i)}
     >
-        {widgets.Text(gxscene.Props{"value": s.name, "size": widgets.FontBody, "weight": "bold", "tone": sampleRowFg(i)})}
+        {widgets.Text(gxscene.Props{"value": s.name, "size": widgets.FontBody, "weight": "bold", "tone": func() any { return sampleRowFg(i) }})}
         <div style={{ color: groupColor(s.group), fontSize: widgets.FontFootnote }}>
             {s.group + " · " + s.tag}
         </div>
@@ -801,7 +861,11 @@ func projectRowMargin(n projectNode) string {
     return "2"
 }
 func projectRowText(n projectNode) *gxscene.Instance {
-    return widgets.Text(gxscene.Props{"value": n.label, "size": widgets.FontBody, "tone": projectRowFg(n)})
+    // tone 必须是 getter：项目树行是固定 OpFor 集合（不增删），切换选中只改
+    // sampleIndex/projectFileSelected signal，行不重建。若传 projectRowFg(n) 的
+    // 静态求值结果，激活色会锁定在 build 那一刻，要等下一次整树重建（Run/代码
+    // 区更新）才刷新——表现为"点下去之后，等代码区变了左边才变激活色，很卡"。
+    return widgets.Text(gxscene.Props{"value": n.label, "size": widgets.FontBody, "tone": func() any { return projectRowFg(n) }})
 }
 
 // Skia 忽略 height=0，但 position:absolute 能让节点脱离父 flex 流（等价于隐藏）。
@@ -981,8 +1045,15 @@ func menuPopup(label string, name string, content func() *gxscene.Instance) *gxs
 }
 
 func menuTrigger(label string, name string) *gxscene.Instance {
-    tone := "muted"
-    if openMenu == name { tone = "text" }
+    // tone 必须是 getter：OpenMenu 信号变化时 trigger 高亮要跟随。静态求值会在
+    // build 时锁定为 "muted"（菜单打开那一刻 build 早于点击），导致点了 File
+    // 弹出的却是 File 菜单、高亮却不在 File 上——用户感知为"点击与弹出/高亮不对应"。
+    // 注意：gxscene.Prop 只识别 func() any 为动态 getter；func() string 会被当成
+    // 静态值，故这里必须包一层 func() any，否则高亮仍不生效。
+    tone := func() any {
+        if openMenu == name { return "text" }
+        return "muted"
+    }
     return <div
         onClick={func(e gxscene.EventContext) { if e.Synthetic != nil { e.Synthetic.StopPropagation() }; SetMenu(name) }}
         style={{ padding: "3 8", cursor: "pointer", borderRadius: widgets.RadiusSmall, background: widgets.UseToken("panelalt")(), hover: { background: widgets.UseToken("panelalt")() } }}
@@ -1113,7 +1184,7 @@ func ideToolbar() *gxscene.Instance {
         <div style={{ width: 1, height: 18, background: borderColor() }}/>
         {iconButton("chevron-left", prevSample)}{iconButton("chevron-right", nextSample)}
         <div style={{ flexGrow: 1 }}/>
-        {widgets.Text(gxscene.Props{"value": breadcrumbText(), "size": widgets.FontFootnote, "tone": "muted"})}
+        {widgets.Text(gxscene.Props{"value": func() any { return breadcrumbText() }, "size": widgets.FontFootnote, "tone": "muted"})}
         <div style={{ width: 10 }}/>
         {runConfigChip()}
         {runButton()}
@@ -1143,20 +1214,26 @@ func editorTabBar() *gxscene.Instance {
 }
 
 // tabItem 单个编辑器标签：激活高亮 + 点击切换 + 关闭。
+//
+// 激活态必须响应式绑定 activeTabName：tone/bg 若在这里静态求值，切换标签只改
+// activeTabName signal、tabs 列表不变时 For 不会重建 item，标签高亮会停留在
+// build 那一刻的状态（表现为「点了别的标签但旧的仍亮着」）。用 getter 传给
+// widgets.Text 与 Style，让 color/background 随 activeTabName 动态更新。
 func tabItem(name func() string) *gxscene.Instance {
-    act := name() == activeTabName
-    tone := "muted"
-    bg := chromeBg()
-    if act {
-        tone = "text"
-        bg = canvasBg()
+    tone := func() string {
+        if name() == activeTabName { return "text" }
+        return "muted"
+    }
+    bg := func() string {
+        if name() == activeTabName { return canvasBg() }
+        return chromeBg()
     }
     return <div
         onClick={() => SwitchTab(name())}
-        style={{ flexDirection: "row", alignItems: "center", gap: 8, height: 31, padding: "0 12", background: bg, borderWidth: widgets.HairlineWidth, border: borderColor(), cursor: "pointer" }}
+        style={{ flexDirection: "row", alignItems: "center", gap: 8, height: 31, padding: "0 12", background: bg(), borderWidth: widgets.HairlineWidth, border: borderColor(), cursor: "pointer" }}
     >
         {widgets.Icon(gxscene.Props{"name": "doc", "size": 14, "tone": "blue"})}
-        {widgets.Text(gxscene.Props{"value": name(), "size": widgets.FontFootnote, "tone": tone})}
+        {widgets.Text(gxscene.Props{"value": name(), "size": widgets.FontFootnote, "tone": func() any { return tone() }})}
         <div
             onClick={func() { CloseTab(name()) }}
             style={{ width: 16, height: 16, alignItems: "center", justifyContent: "center", cursor: "pointer", borderRadius: 8, hover: { background: widgets.UseToken("panelalt")() } }}
@@ -1210,10 +1287,10 @@ func statusBar() *gxscene.Instance {
             testid={"st-notif"}
             style={{ flexDirection: "row", alignItems: "center", gap: 4, cursor: "pointer" }}
         >
-            {widgets.Text(gxscene.Props{"value": notifText(), "size": widgets.FontFootnote, "tone": "muted"})}
+            {widgets.Text(gxscene.Props{"value": func() any { return notifText() }, "size": widgets.FontFootnote, "tone": "muted"})}
         </div>
         <div style={{ flexGrow: 1 }}/>
-        {widgets.Text(gxscene.Props{"value": EditorStatus(), "size": widgets.FontFootnote, "tone": "muted"})}
+        {widgets.Text(gxscene.Props{"value": func() any { return EditorStatus() }, "size": widgets.FontFootnote, "tone": "muted"})}
         {widgets.Text(gxscene.Props{"value": "Spaces: 4", "size": widgets.FontFootnote, "tone": "muted"})}
         {widgets.Text(gxscene.Props{"value": "UTF-8", "size": widgets.FontFootnote, "tone": "muted"})}
         {widgets.Text(gxscene.Props{"value": "LF", "size": widgets.FontFootnote, "tone": "muted"})}
@@ -1238,7 +1315,7 @@ func memoryIndicator() *gxscene.Instance {
         <div style={{ flexDirection: "row", alignItems: "center", width: 46, height: 12, borderRadius: 6, background: widgets.UseToken("panelalt")(), padding: "0 0 0 2" }}>
             <div style={{ width: memFillW(), height: 8, borderRadius: 4, background: widgets.UseToken("success")() }}/>
         </div>
-        {widgets.Text(gxscene.Props{"value": memText(), "size": "10", "tone": "muted"})}
+        {widgets.Text(gxscene.Props{"value": func() any { return memText() }, "size": "10", "tone": "muted"})}
     </div>
 }
 

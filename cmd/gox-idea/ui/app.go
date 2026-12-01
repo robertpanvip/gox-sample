@@ -80,7 +80,6 @@ func TriggerRun() {
 }
 
 // ---- DEV 模式：源码编辑后自动热更新预览 ----
-
 // DevMode 标识是否启用 DEV 热更新（装配层按 -dev 启动参数设置）。
 // 状态栏据此显示 [DEV]，用户可随时确认热更新是否生效。
 var DevMode = Signal.New(false)
@@ -103,7 +102,7 @@ func TriggerDevRun() {
 
 // SetRunSoftError 用于 DEV 自动重载：解释失败时保留上一次成功的预览实例，
 // 只更新错误状态。这样打字中途的语法残缺不会把预览清空、也不会让画面闪回
-// 预编译 demo—— Until 下一次合法源码到来才替换。
+// 预编译 demo——直到下一次合法源码到来才替换。
 func SetRunSoftError(err string) {
 	if err == "" {
 		return
@@ -116,9 +115,7 @@ func SetRunSoftError(err string) {
 	Signal.Batch(func() { RunningSig(false) })
 }
 
-func ClearDevError() {
-	lastDevErr = ""
-}
+func ClearDevError() { lastDevErr = "" }
 
 // SetRunResult 由装配层在解释完成后调用；inst=nil 表示回落到预编译 demo。
 func SetRunResult(inst *gxscene.Instance, err string) {
@@ -1004,7 +1001,7 @@ func projectRowMargin(n ProjectNode) string {
 }
 func projectRowText(n ProjectNode) *gxscene.Instance {
 	// tone 必须是 getter：项目树行是固定 OpFor 集合（不增删），切换选中只改
-	// SampleIndex/ProjectFileSelected signal，行不重建。若传 projectRowFg(n) 的
+	// sampleIndex/projectFileSelected signal，行不重建。若传 projectRowFg(n) 的
 	// 静态求值结果，激活色会锁定在 build 那一刻，要等下一次整树重建（Run/代码
 	// 区更新）才刷新——表现为"点下去之后，等代码区变了左边才变激活色，很卡"。
 	return widgets.Text(gxscene.Props{"value": n.Label, "size": widgets.FontBody, "tone": func() any { return projectRowFg(n) }})
@@ -1437,7 +1434,9 @@ func memoryIndicator() *gxscene.Instance {
 		return gxscene.Style{FlexDirection: "row", AlignItems: "center", Width: "46", Height: "12", BorderRadius: "6", Background: widgets.UseToken("panelalt")(), Padding: "0 0 0 2"}
 	}, func() any {
 		return gxscene.Style{Width: memFillW(), Height: "8", BorderRadius: "4", Background: widgets.UseToken("success")()}
-	}, func() any { return widgets.Text(gxscene.Props{"value": func() any { return memText() }, "size": "10", "tone": "muted"}) })
+	}, func() any {
+		return widgets.Text(gxscene.Props{"value": func() any { return memText() }, "size": "10", "tone": "muted"})
+	})
 }
 
 func memFillW() string {
