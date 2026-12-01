@@ -15,17 +15,26 @@ import (
 )
 
 var (
-	diagFile *os.File
-	diagPath string
+	diagFile   *os.File
+	diagPath   string
+	diagInited bool
 )
 
-// diagInit 初始化诊断文件，把 log 同时输出到 logcat 和文件。
+// diagInit 初始化诊断文件，把 log 同时输出到 logcat 和文件。幂等：JNI 的
+// nativeInit / nativeSurfaceCreated 都会调，只真正初始化一次。
 func diagInit() {
+	if diagInited {
+		return
+	}
+	diagInited = true
 	candidates := []string{
+		// 应用私有目录：targetSdk34 下无需存储权限，必定可写（首选）。
+		"/sdcard/Android/data/com.gox.gxhost/files/gx-diag.log",
+		"/storage/emulated/0/Android/data/com.gox.gxhost/files/gx-diag.log",
+		// 公共下载目录：老设备可见，新设备需 WRITE_EXTERNAL_STORAGE。
 		"/sdcard/Download/gx-diag.log",
 		"/storage/emulated/0/Download/gx-diag.log",
-		"/storage/emulated/0/Android/data/org.golang.todo.android/files/gx-diag.log",
-		"/data/data/org.golang.todo.android/files/gx-diag.log",
+		"/data/data/com.gox.gxhost/files/gx-diag.log",
 	}
 	for _, p := range candidates {
 		_ = os.MkdirAll(filepath.Dir(p), 0755)
@@ -36,9 +45,13 @@ func diagInit() {
 			break
 		}
 	}
+	// 同时写 logcat（androidLogWriter）、stderr 和外部文件；黑屏时 UI 画不出，
+	// 用户可直接把 /sdcard/Download/gx-diag.log 发出来。
+	writers := []io.Writer{androidLogWriter{}, os.Stderr}
 	if diagFile != nil {
-		log.SetOutput(io.MultiWriter(os.Stderr, diagFile))
+		writers = append(writers, diagFile)
 	}
+	log.SetOutput(io.MultiWriter(writers...))
 	log.Printf("===== GX 诊断启动 %s =====", time.Now().Format("2006-01-02 15:04:05"))
 	if diagPath != "" {
 		log.Printf("诊断文件: %s", diagPath)
