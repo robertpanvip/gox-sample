@@ -249,7 +249,7 @@ func cmdCapabilities(args []string) error {
 		probe.Capabilities
 	}
 	rows := []probe.Capabilities{}
-	for _, name := range []string{"skia", "rust", "web"} {
+	for _, name := range []string{"skia", "rust", "gpu-native", "web"} {
 		d, err := newDriver(name)
 		if err != nil {
 			return err

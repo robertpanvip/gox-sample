@@ -13,6 +13,7 @@ package main
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
@@ -186,8 +187,10 @@ func TestPulseInteractionClear(t *testing.T) {
 	if r := probe.AssertTextAt(s1, inputX, inputY, "Type your name…"); !r.OK {
 		t.Errorf("CLEAR 后输入框应显示 placeholder: %s", r.Detail)
 	}
-	if r := probe.AssertTextAt(s1, greetingX, greetY, ""); !r.OK {
-		t.Errorf("CLEAR 后问候语 operator 应消失: %s", r.Detail)
+	// 问候语是 "Hello, {name} — 静态说明..."，CLEAR 后 name=""，
+	// 静态说明文字仍在，故不能断言"完全无文本"——只断言动态值 operator 消失。
+	if got, ok := probe.TextAt(s1.Tree, greetingX, greetY); !ok || strings.Contains(got, "operator") {
+		t.Errorf("CLEAR 后问候语动态值 operator 应消失: 实际 %q (ok=%v)", got, ok)
 	}
 	// 数值卡片不受影响。
 	assertRegions(t, s1,

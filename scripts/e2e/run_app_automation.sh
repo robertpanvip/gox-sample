@@ -19,18 +19,22 @@ cd "$REPO_ROOT"
 PROBE_BIN="${GOX_PROBE_BIN:-$REPO_ROOT/.gox-probe-stage3}"
 go build -o "$PROBE_BIN" ./cmd/gox-probe/ || exit 1
 
-# 应用 × 脚本 × 后端矩阵（阶段 6：Web 实现 AppDriver 后纳入真实运行）。
-# 四个后端中 gpu/skia/web 均实现 AppDriver；同一脚本跨后端复用。
-# Web 无像素：脚本请求的截图按 Capabilities 诚实跳过（screenshot_skipped=true），
-# 树/事件/断言仍真实运行，不把"跳过截图"当"截图成功"。
+# 应用 × 脚本 × 后端矩阵（阶段 8：纳入 gpu-native 原生输入链路）。
+# 后端：gpu(synthetic-tree) / skia / web(dom-mirror) / gpu-native(native-translation)。
+# 同一脚本跨后端复用；gpu-native 走坐标→Rust命中→InputEvent→Host分发完整链路，
+# 与 gpu 的 synthetic-tree 形成对照——两者断言一致即证明原生链路行为等价。
+# Web 无像素：脚本请求的截图按 Capabilities 诚实跳过（screenshot_skipped=true）。
 CASES="
 dashboard|gpu|testdata/apps/dashboard.flow.json
 dashboard|skia|testdata/apps/dashboard.flow.json
 dashboard|web|testdata/apps/dashboard.flow.json
+dashboard|gpu-native|testdata/apps/dashboard.flow.json
 filemanager|gpu|testdata/apps/filemanager.flow.json
 filemanager|web|testdata/apps/filemanager.flow.json
+filemanager|gpu-native|testdata/apps/filemanager.flow.json
 playground|gpu|testdata/apps/playground.flow.json
 playground|web|testdata/apps/playground.flow.json
+playground|gpu-native|testdata/apps/playground.flow.json
 "
 
 PASS=0; FAIL=0; SKIP=0; UNSUPPORTED=0; NOT_RUN=0

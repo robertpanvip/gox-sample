@@ -108,10 +108,13 @@ func newDriver(name string) (probe.Driver, error) {
 		return rustprobe.NewProbeDriver(), nil
 	case "gpu", "rust-gpu", "gpu-offscreen":
 		return rustprobe.NewGPUProbeDriver(), nil
+	case "gpu-native", "native-input", "gpu-offscreen-native":
+		// L4：Backend-Integration 级原生输入链路驱动（坐标→Rust命中→InputEvent→Host分发）。
+		return rustprobe.NewNativeInputDriver(), nil
 	case "web":
 		return webprobe.NewProbeDriver(), nil
 	default:
-		return nil, fmt.Errorf("未知后端 %q（可选 skia/rust/gpu/web）", name)
+		return nil, fmt.Errorf("未知后端 %q（可选 skia/rust/gpu/gpu-native/web）", name)
 	}
 }
 
