@@ -8,6 +8,7 @@
 //	gox-probe run -backend skia -script flow.json
 //	gox-probe snapshot -backend skia -scene scene.json -png shot.png -out snap.json
 //	gox-probe capabilities
+//	gox-probe snapshot -backend web-cdp -scene scene.json -png shot.png
 //	gox-probe golden -base base.png -cur cur.png -tol 0
 //
 // 场景 JSON 与 threeway cases.json 的 node 结构一致（kind/text/props/name/children）。
@@ -87,7 +88,7 @@ func usage() {
   capabilities 列出三端能力矩阵
 
 全局输入:
-  -backend    skia | rust | web（默认 skia）
+  -backend    skia | rust | gpu-native | web | web-cdp（默认 skia）
   -scene      声明式场景 JSON 文件（kind/text/props/name/children）
   -w / -h     视口宽高（CSS 像素）
   -out        结果 JSON 输出路径（默认 stdout）
@@ -113,8 +114,12 @@ func newDriver(name string) (probe.Driver, error) {
 		return rustprobe.NewNativeInputDriver(), nil
 	case "web":
 		return webprobe.NewProbeDriver(), nil
+	case "web-cdp", "cdp", "browser":
+		// 浏览器 CDP：真实 Chromium 像素截图 + Input 域原生链路（阶段 9）。
+		// 须先编译 wasm（web/e2e/run.sh），运行时 NODE_PATH 含 playwright。
+		return webprobe.NewCDPProbeDriver(), nil
 	default:
-		return nil, fmt.Errorf("未知后端 %q（可选 skia/rust/gpu/gpu-native/web）", name)
+		return nil, fmt.Errorf("未知后端 %q（可选 skia/rust/gpu/gpu-native/web/web-cdp）", name)
 	}
 }
 
