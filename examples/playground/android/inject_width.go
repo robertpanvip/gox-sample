@@ -2,16 +2,18 @@
 
 package main
 
-// 本文件与 Web 端的 injectCharWidth 对齐：桌面端启动时用 Skia 实测编辑器
-// 等宽字体的单格宽度并注入编辑器，使 caret 渲染（PrefixWidth）与点击命中
-// （PickColumn）用的字符宽度与文本绘制端一致。
+// 本文件与 Web 端的 injectCharWidth 对齐：启动时实测编辑器等宽字体的单格
+// 宽度并注入编辑器，使 caret 渲染（PrefixWidth）与点击命中（PickColumn）用的
+// 字符宽度与文本绘制端一致。
 //
-// 不注入时编辑器沿用默认 7.83px/13.02px，而 Skia 用 DejaVu Sans Mono
-// 13px 实测单格约 7.2px——偏差累积后，点击会落到错误的列、拖选到
-// 视觉行尾只能复制到前面一部分文本。
+// 测量走 Rust glyphon shaping（gx_measure_text_advances），与 V2 绘制端字形
+// 同源——测出的 advance 就是真正画到屏幕上的 advance，比旧 Skia CPU 测量更准，
+// 且让 Android 彻底去掉 Skia 原生库依赖。
+//
+// 不注入时编辑器沿用默认 7.83px/13.02px，偏差累积后点击会落到错误的列。
 
 import (
-	skia "github.com/robertpanvip/gox-backend-skia"
+	rustbackend "github.com/robertpanvip/gox-backend-rust"
 	"github.com/robertpanvip/gox-playground/ui"
 )
 
@@ -23,15 +25,13 @@ type editorFontWidths struct {
 	Wide   float64
 }
 
-// measureEditorFontWidths 用 Skia 实测编辑器等宽字体的单格宽度。
+// measureEditorFontWidths 用 Rust glyphon 实测编辑器等宽字体的单格宽度。
 // fontSize 必须与 widgets/editor.gx 里代码行的 font-size=14 一致。
-// 窄字符取多个平均值抵消测量舍入误差，宽字符（CJK）单独实测——
-// 很多 monospace 字体里 CJK 并非恰好 2×ASCII（与 Web 端 injectCharWidth 同口径）。
+// glyphon shaping 自动处理 CJK 回退，窄/宽字符一次测出（与 V2 绘制同源）。
 func measureEditorFontWidths() editorFontWidths {
 	const fontSize = 14
-	narrow := skia.MeasureTextWidth("0000000000", fontSize, false, editorCodeFontStack) / 10
-	wide := skia.MeasureTextWidth("中中中", fontSize, false, editorCodeFontStack) / 3
-	return editorFontWidths{Narrow: float64(narrow), Wide: float64(wide)}
+	narrow, wide := rustbackend.MeasureEditorAdvances(editorCodeFontStack, fontSize)
+	return editorFontWidths{Narrow: narrow, Wide: wide}
 }
 
 // injectEditorCharWidth 实测并注入编辑器字符宽度，使 caret 渲染与点击命中
