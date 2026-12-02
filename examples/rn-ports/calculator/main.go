@@ -6,7 +6,7 @@ package main
 import (
     gxscene "github.com/robertpanvip/gox-core/runtime/scene"
     gxapp "github.com/robertpanvip/gox-core/runtime/app"
-    rb "github.com/robertpanvip/gox-backend-rust"
+    rb "github.com/gox-projects/gox-backend/rust/go"
 )
 
 func main() {

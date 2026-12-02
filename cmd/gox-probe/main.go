@@ -21,9 +21,9 @@ import (
 
 	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/runtime/probe"
-	skprobe "github.com/robertpanvip/gox-backend-skia"
-	rustprobe "github.com/robertpanvip/gox-backend-rust"
-	webprobe "github.com/robertpanvip/gox-backend-web"
+	skprobe "github.com/gox-projects/gox-backend/skia"
+	rustprobe "github.com/gox-projects/gox-backend/rust/go"
+	webprobe "github.com/gox-projects/gox-backend/web"
 )
 
 func main() {

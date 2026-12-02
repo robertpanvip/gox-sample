@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	skia "github.com/robertpanvip/gox-backend-rust"
+	skia "github.com/gox-projects/gox-backend/rust/go"
 	"github.com/robertpanvip/gox-idea/ui"
 	"github.com/robertpanvip/gox-core/widgets"
 )

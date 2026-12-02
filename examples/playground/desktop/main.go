@@ -10,7 +10,7 @@ import (
 	"os"
 	"time"
 
-	rb "github.com/robertpanvip/gox-backend-rust"
+	rb "github.com/gox-projects/gox-backend/rust/go"
 	"github.com/robertpanvip/gox-playground/ui"
 	"github.com/robertpanvip/gox-playground/ui/interp"
 	gxapp "github.com/robertpanvip/gox-core/runtime/app"

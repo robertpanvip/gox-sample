@@ -7,7 +7,7 @@ package main
 // 本包只做事件→业务映射，不碰平台细节。
 
 import (
-	rbandroid "github.com/robertpanvip/gox-backend-android"
+	rbandroid "github.com/gox-projects/gox-backend/rust/android"
 	"github.com/robertpanvip/gox-playground/ui"
 )
 

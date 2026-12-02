@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	rb "github.com/robertpanvip/gox-backend-rust"
+	rb "github.com/gox-projects/gox-backend/rust/go"
 	"github.com/robertpanvip/gox-core/runtime/probe"
 )
 

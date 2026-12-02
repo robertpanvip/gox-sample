@@ -8,7 +8,12 @@
 #
 # 用法：
 #   bash scripts/e2e/run_all_module_tests.sh
-# 退出码：所有 module 全绿返回 0，任一失败返回 1。
+#   GOX_REQUIRE_GPU_OFFSCREEN=1 bash scripts/e2e/run_all_module_tests.sh   # 严格模式
+# 退出码（架构整改阶段 2）：
+#   默认：任一 FAIL 返回 1，否则 0（SKIP 不等同 PASS，单独计数与报告）。
+#   严格模式（GOX_REQUIRE_GPU_OFFSCREEN=1）：出现任何 SKIP/UNSUPPORTED/NOT_RUN
+#   也返回 1——禁止"全部跳过但显示成功"（P0-4）。
+# 结构化报告：GOX_REPORT_JSON=<path> 时输出五态 JSON 报告。
 set -u
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -29,7 +34,33 @@ MODULES=$(awk '/^use[[:space:]]*\(/{f=1;next} f&&/^\)/{f=0} f{gsub(/^[[:space:]]
 PASS=0
 FAIL=0
 SKIP=0
+UNSUPPORTED=0
+NOT_RUN=0
 FAILED=""
+SKIPPED=""
+# 五态报告行：module|status|reason
+REPORT_LINES=""
+STRICT="${GOX_REQUIRE_GPU_OFFSCREEN:-0}"
+case "$(printf '%s' "$STRICT" | tr '[:upper:]' '[:lower:]')" in
+  1|true|yes) STRICT=1 ;;
+  *) STRICT=0 ;;
+esac
+
+# record <module> <status> <reason>：统一记账 + 严格模式判定。
+record() {
+  local mod="$1" status="$2" reason="$3"
+  REPORT_LINES="${REPORT_LINES}${mod}|${status}|${reason}\n"
+  case "$status" in
+    PASS) PASS=$((PASS+1)) ;;
+    FAIL) FAIL=$((FAIL+1)); FAILED="$FAILED $mod" ;;
+    SKIP) SKIP=$((SKIP+1)); SKIPPED="$SKIPPED $mod";
+          if [ "$STRICT" = "1" ]; then FAIL=$((FAIL+1)); FAILED="$FAILED $mod(strict-skip)"; fi ;;
+    UNSUPPORTED) UNSUPPORTED=$((UNSUPPORTED+1));
+          if [ "$STRICT" = "1" ]; then FAIL=$((FAIL+1)); FAILED="$FAILED $mod(strict-unsupported)"; fi ;;
+    NOT_RUN) NOT_RUN=$((NOT_RUN+1)) ;;
+  esac
+}
+
 for m in $MODULES; do
   # 只跑含测试文件的 module，空 module 跳过以免噪声。
   n=$(find "$m" -name '*_test.go' -not -path '*/.git/*' 2>/dev/null | wc -l)
@@ -41,7 +72,7 @@ for m in $MODULES; do
      ! ls ../gox-backend/rust/rust/target/release/libgxbackend_rust.* >/dev/null 2>&1; then
     echo ""
     echo "================ module: $m —— SKIP（Rust 静态库未编译） ================"
-    SKIP=$((SKIP+1))
+    record "$m" SKIP "Rust 静态库未编译"
     continue
   fi
 
@@ -60,8 +91,8 @@ for m in $MODULES; do
     pkg-config --exists gl 2>/dev/null || missing="$missing libgl-dev/pkg-config"
     if [ -n "$missing" ]; then
       echo ""
-      echo "================ module: $m —— SKIP（缺 GUI 编译依赖:$missing，apt 安装后全跑） ================"
-      SKIP=$((SKIP+1))
+      echo "================ module: $m —— UNSUPPORTED（缺 GUI 编译依赖:$missing，apt 安装后全跑） ================"
+      record "$m" UNSUPPORTED "缺 GUI 编译依赖:$missing"
       continue
     fi
   fi
@@ -70,21 +101,50 @@ for m in $MODULES; do
   # 会报 matched no packages 并 exit 1；任何无包 module 都按 SKIP 处理。
   if [ -z "$(cd "$m" && go list ./... 2>/dev/null)" ]; then
     echo ""
-    echo "================ module: $m —— SKIP（module 内无 Go 包，拆仓后常见） ================"
-    SKIP=$((SKIP+1))
+    echo "================ module: $m —— NOT_RUN（module 内无 Go 包，拆仓后常见） ================"
+    record "$m" NOT_RUN "module 内无 Go 包"
     continue
   fi
 
   echo ""
   echo "================ module: $m （$n 个测试文件） ================"
   if (cd "$m" && go test ./... -count=1); then
-    echo ">>> $m : OK"; PASS=$((PASS+1))
+    echo ">>> $m : PASS"; record "$m" PASS ""
   else
-    echo ">>> $m : FAILED"; FAIL=$((FAIL+1)); FAILED="$FAILED $m"
+    echo ">>> $m : FAIL"; record "$m" FAIL "go test 非零退出"
   fi
 done
 
 echo ""
-echo "================ module 测试汇总 ================"
-echo "通过=$PASS 失败=$FAIL 跳过=$SKIP${FAILED:+ ; 失败:$FAILED}"
+echo "================ module 测试汇总（五态） ================"
+echo "PASS=$PASS FAIL=$FAIL SKIP=$SKIP UNSUPPORTED=$UNSUPPORTED NOT_RUN=$NOT_RUN"
+echo "严格模式=$STRICT${FAILED:+ ; 失败:$FAILED}${SKIPPED:+ ; 跳过:$SKIPPED}"
+
+# 结构化报告（GOX_REPORT_JSON）：机器可读的五态明细。
+if [ -n "${GOX_REPORT_JSON:-}" ]; then
+  {
+    echo "{"
+    echo "  \"strict\": $STRICT,"
+    echo "  \"summary\": {\"pass\": $PASS, \"fail\": $FAIL, \"skip\": $SKIP, \"unsupported\": $UNSUPPORTED, \"not_run\": $NOT_RUN},"
+    echo "  \"modules\": ["
+    first=1
+    # 逐行解析 record 累积的 module|status|reason。
+    printf '%b' "$REPORT_LINES" | while IFS='|' read -r mod status reason; do
+      [ -z "$mod" ] && continue
+      [ "$first" -eq 0 ] && echo "," || first=0
+      printf '    {"module":"%s","status":"%s","reason":"%s"}' "$mod" "$status" "$reason"
+    done
+    echo ""
+    echo "  ]"
+    echo "}"
+  } > "$GOX_REPORT_JSON" 2>/dev/null || true
+  echo "报告已写入: $GOX_REPORT_JSON"
+fi
+
+# 兜底门禁：测试数为 0 也是失败（防止"啥也没跑却成功"）。
+TOTAL=$((PASS+FAIL+SKIP+UNSUPPORTED+NOT_RUN))
+if [ "$TOTAL" -eq 0 ]; then
+  echo "ERROR: 没有任何 module 被测试（总数=0）"
+  exit 1
+fi
 [ "$FAIL" -eq 0 ]

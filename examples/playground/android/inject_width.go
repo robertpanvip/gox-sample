@@ -11,7 +11,7 @@ package main
 // 视觉行尾只能复制到前面一部分文本。
 
 import (
-	skia "github.com/robertpanvip/gox-backend-skia"
+	skia "github.com/gox-projects/gox-backend/skia"
 	"github.com/robertpanvip/gox-playground/ui"
 )
 

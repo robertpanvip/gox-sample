@@ -42,3 +42,7 @@ __pycache__/
 /examples/rn-ports/transform-card-entry/view.go
 /examples/rn-ports/transform-rotate/view.go
 /examples/rn-ports/transform-scale-xy/view.go
+
+# 拆仓后残留的本地 Rust 构建产物（真仓库在 gox-backend）
+/backend/rust/rust/target/
+/testdata/probe/preview.png

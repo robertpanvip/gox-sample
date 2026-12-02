@@ -9,7 +9,7 @@ package main
 // 视觉行尾只能复制到前面一部分文本。
 
 import (
-	rb "github.com/robertpanvip/gox-backend-rust"
+	rb "github.com/gox-projects/gox-backend/rust/go"
 	"github.com/robertpanvip/gox-playground/ui"
 )
 

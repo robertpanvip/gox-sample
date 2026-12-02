@@ -39,7 +39,7 @@ import (
 	"log"
 	"unsafe"
 
-	rbandroid "github.com/robertpanvip/gox-backend-android"
+	rbandroid "github.com/gox-projects/gox-backend/rust/android"
 	"github.com/robertpanvip/gox-playground/ui"
 )
 

@@ -13,7 +13,7 @@ func wrapWithRuntimeShell(goSource string) (string, error) {
 
 	// 注入运行壳 import。优先塞进已有的 `import (` 块；否则在 package 后新建块。
 	shellImports := "\tgxapp \"github.com/robertpanvip/gox-core/runtime/app\"\n" +
-		"\tgxweb \"github.com/robertpanvip/gox-backend-web\"\n"
+		"\tgxweb \"github.com/gox-projects/gox-backend/web\"\n"
 	if idx := strings.Index(body, "import ("); idx >= 0 {
 		open := idx + len("import (")
 		body = body[:open] + "\n" + shellImports + body[open:]

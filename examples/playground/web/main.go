@@ -18,7 +18,7 @@ import (
 	"syscall/js"
 	"time"
 
-	gxweb "github.com/robertpanvip/gox-backend-web"
+	gxweb "github.com/gox-projects/gox-backend/web"
 	"github.com/robertpanvip/gox-core/pkg/compiler"
 	"github.com/robertpanvip/gox-core/pkg/goxlsp"
 	gxapp "github.com/robertpanvip/gox-core/runtime/app"

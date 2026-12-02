@@ -10,7 +10,7 @@ package main
 import (
 	"syscall/js"
 
-	gxweb "github.com/robertpanvip/gox-backend-web"
+	gxweb "github.com/gox-projects/gox-backend/web"
 	gxapp "github.com/robertpanvip/gox-core/runtime/app"
 	"github.com/robertpanvip/gox-core/showcase"
 	widgets "github.com/robertpanvip/gox-core/widgets"

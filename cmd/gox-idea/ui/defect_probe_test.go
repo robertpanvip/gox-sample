@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	rb "github.com/robertpanvip/gox-backend-rust"
+	rb "github.com/gox-projects/gox-backend/rust/go"
 )
 
 // 本文件是「GUI 缺陷自动化检测」的编辑器逻辑层探针。

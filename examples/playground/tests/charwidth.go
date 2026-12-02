@@ -5,7 +5,7 @@ package main
 import (
 	"fmt"
 
-	rb "github.com/robertpanvip/gox-backend-rust"
+	skia "github.com/gox-projects/gox-backend/skia"
 	"github.com/robertpanvip/gox-core/widgets"
 )
 

@@ -27,7 +27,7 @@ func view() *gxscene.Instance { return nil }
 	}
 	checks := []string{
 		`gxapp "github.com/robertpanvip/gox-core/runtime/app"`,
-		`gxweb "github.com/robertpanvip/gox-backend-web"`,
+		`gxweb "github.com/gox-projects/gox-backend/web"`,
 		"func main() {",
 		`gxweb.Open("#preview-target")`,
 		"app.Render(func() any { return view() })",

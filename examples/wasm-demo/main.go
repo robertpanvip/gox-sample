@@ -8,7 +8,7 @@
 package main
 
 import (
-	gxweb "github.com/robertpanvip/gox-backend-web"
+	gxweb "github.com/gox-projects/gox-backend/web"
 	gxapp "github.com/robertpanvip/gox-core/runtime/app"
 	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/runtime/signal"

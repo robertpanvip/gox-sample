@@ -23,7 +23,7 @@ import (
 	"log"
 	"time"
 
-	rbandroid "github.com/robertpanvip/gox-backend-android"
+	rbandroid "github.com/gox-projects/gox-backend/rust/android"
 	gxapp "github.com/robertpanvip/gox-core/runtime/app"
 	"github.com/robertpanvip/gox-core/widgets"
 	"github.com/robertpanvip/gox-playground/ui"

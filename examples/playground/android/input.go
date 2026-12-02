@@ -7,7 +7,7 @@ package main
 // 与桌面 inputBridge 同一角色。业务代码（ui.Editor*）保持与桌面/网页同源。
 
 import (
-	rbandroid "github.com/robertpanvip/gox-backend-android"
+	rbandroid "github.com/gox-projects/gox-backend/rust/android"
 	"github.com/robertpanvip/gox-playground/ui"
 	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
 )

@@ -46,7 +46,7 @@ import (
   gxapp "github.com/robertpanvip/gox-core/runtime/app"
   gxscene "github.com/robertpanvip/gox-core/runtime/scene"
   Signal "github.com/robertpanvip/gox-core/runtime/signal"
-  gxweb "github.com/robertpanvip/gox-backend-web"
+  gxweb "github.com/gox-projects/gox-backend/web"
   "syscall/js"
 )
 var _ = Signal.New[any]
@@ -63,10 +63,10 @@ module gxtoolchain
 go 1.27.2
 require (
   github.com/robertpanvip/gox-core v0.0.0
-  github.com/robertpanvip/gox-backend-web v0.0.0
+  github.com/gox-projects/gox-backend/web v0.0.0
 )
 replace github.com/robertpanvip/gox-core => $GXROOT
-replace github.com/robertpanvip/gox-backend-web => $WEBROOT
+replace github.com/gox-projects/gox-backend/web => $WEBROOT
 EOF
 ( cd "$BUILD_DIR" && GOWORK=off go mod tidy >/dev/null 2>&1 || true )
 
