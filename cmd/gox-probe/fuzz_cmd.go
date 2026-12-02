@@ -38,18 +38,20 @@ func cmdFuzz(args []string) error {
 
 // FuzzRunResult 是随机交互会话结果（结构化，AI 可读）。
 type FuzzRunResult struct {
-	App          string            `json:"app"`
-	Backend      string            `json:"backend"`
-	Seed         int64             `json:"seed"`
-	Steps        int               `json:"steps"`
-	Executed     int               `json:"executed"`
-	NoOps        int               `json:"no_ops,omitempty"` // 派发到无 handler 节点的次数（正常 no-op，非缺陷）
-	Status       string            `json:"status"` // PASS | FAIL | UNSUPPORTED
-	Artifact     string            `json:"artifact,omitempty"` // 失败现场 manifest 路径
-	FailureStep  int               `json:"failure_step,omitempty"`
-	Actions      []probe.Action    `json:"actions,omitempty"`
-	Env          map[string]string `json:"env,omitempty"`
-	Error        string            `json:"error,omitempty"`
+	App            string            `json:"app"`
+	Backend        string            `json:"backend"`
+	Seed           int64             `json:"seed"`
+	Steps          int               `json:"steps"`
+	Executed       int               `json:"executed"`
+	NoOps          int               `json:"no_ops,omitempty"`   // 派发到无 handler 节点的次数（正常 no-op，非缺陷）
+	Status         string            `json:"status"`             // PASS | FAIL | UNSUPPORTED
+	Artifact       string            `json:"artifact,omitempty"` // 失败现场 manifest 路径
+	FailureStep    int               `json:"failure_step,omitempty"`
+	Actions        []probe.Action    `json:"actions,omitempty"`
+	Screenshot     string            `json:"screenshot,omitempty"`      // 失败时刻真实 PNG（相对现场目录）
+	ScreenshotSkip string            `json:"screenshot_skip,omitempty"` // 未截图原因（诚实）
+	Env            map[string]string `json:"env,omitempty"`
+	Error          string            `json:"error,omitempty"`
 }
 
 func runFuzz(args []string) error {
@@ -155,6 +157,12 @@ func runFuzz(args []string) error {
 }
 
 // fuzzFail 保存失败现场并输出结构化结果。
+//
+// 失败时刻按顺序做三件事，全部诚实标注、绝不伪造：
+//  1. 补拍一张真实离屏 PNG（仅当后端 Capabilities().Screenshot=true）；
+//     补拍走与正常 Snapshot 相同的后端路径，因此像素真实、可复现。
+//  2. 采集 Trace。
+//  3. 写 manifest（截图路径/哈希/跳过原因此时已填好，一并落盘）。
 func fuzzFail(result *FuzzRunResult, art *probe.FailureArtifact, step int, errMsg string, d probe.AppDriver, reportDir, out string, snap *probe.Snapshot) error {
 	result.Status = "FAIL"
 	result.Error = errMsg
@@ -166,6 +174,33 @@ func fuzzFail(result *FuzzRunResult, art *probe.FailureArtifact, step int, errMs
 		art.Trace = tr
 	}
 	if reportDir != "" {
+		dir := probe.FailureArtifactDir(reportDir, art.Seed)
+		caps := d.Capabilities()
+		// 注入真实截图回调：复用后端 Snapshot(Screenshot:true) 的离屏渲染路径。
+		writePNG := func(pngPath string) error {
+			s, e := d.Snapshot(probe.SnapshotOpts{Screenshot: true, PNGPath: pngPath, WithTree: false})
+			if e != nil {
+				return e
+			}
+			if s == nil || s.PNGPath == "" {
+				return fmt.Errorf("后端未返回 PNG 路径")
+			}
+			return nil
+		}
+		shot, e := probe.CaptureFailureScreenshot(dir, caps.Screenshot, writePNG)
+		switch {
+		case e != nil:
+			// 截图失败作为局部诊断记入现场，不影响主失败原因。
+			art.Skip = fmt.Sprintf("截图导出失败: %v", e)
+			result.ScreenshotSkip = art.Skip
+		case shot.Skip != "":
+			art.Skip = shot.Skip
+			result.ScreenshotSkip = shot.Skip
+		default:
+			art.Screenshot = shot.Path
+			art.SHA256 = shot.SHA256
+			result.Screenshot = shot.Path
+		}
 		manifest, e := probe.SaveFailureArtifact(reportDir, art)
 		if e != nil {
 			result.Error += fmt.Sprintf("（保存现场失败: %v）", e)
