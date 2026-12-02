@@ -94,7 +94,8 @@ func (b *inputBridge) dispatch(ev rb.InputEvent) {
 	case "ime_commit":
 		b.onChar(ev.Text)
 	case "ime_preedit":
-		// 组合串预编辑：预制 Input 暂不渲染 preedit，只记录不消费。
+		// 组字态：本 playground 用自绘 editor（editor.gx），暂无组字预览层；
+		// 预制 Input 已支持（widgets.InputPreedit），编辑器侧接入是独立增强。
 	case "pointer_down":
 		b.onPointerDown(ev)
 	case "pointer_move":

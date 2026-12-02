@@ -132,11 +132,13 @@ func main() {
 	win.SetDispatcher(func(ev rb.InputEvent) {
 		switch ev.Kind {
 		case "ime_commit":
+			widgets.ClearPreedit() // 上屏前清掉未上屏的组字预览
 			for _, ch := range ev.Text {
 				widgets.InputChar(focusedInput(app), ch)
 			}
 		case "ime_preedit":
-			// 组合串预编辑：预制 Input 暂不渲染 preedit，只记录不消费。
+			// 组字态：未上屏的临时串交给预制 Input 显示层（不进 value/onInput）。
+			widgets.InputPreedit(focusedInput(app), ev.Text)
 		case "focus":
 			widgets.Focus(findNode(app, ev.NodeID))
 		case "backspace":
