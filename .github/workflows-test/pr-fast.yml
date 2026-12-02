@@ -1,0 +1,34 @@
+# PR 快速层：无 GPU 依赖的纯构建与单测，目标 < 3 min。
+# 阶段 5（P1-7）分层之一。GPU 压力不在此层。
+name: PR Fast
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  core-probe-unit:
+    name: gox-core probe 单测（backend-agnostic）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: gox-core probe 单测
+        working-directory: ../gox-core
+        run: go test ./runtime/probe/ -count=1
+
+  build-all-modules:
+    name: 全 module 编译
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: gox-probe 编译
+        run: go build ./cmd/gox-probe/
+      - name: go vet
+        run: go vet ./cmd/gox-probe/

@@ -1,0 +1,38 @@
+# PR 集成层：真实应用矩阵（阶段 3），走 GPU 离屏 llvmpipe，短流程不含长稳。
+# 阶段 5（P1-7）分层之一。含 paths 联动：Probe 协议/应用注册变更触发。
+name: PR Integration
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'runtime/probe/**'
+      - 'probe/apps/**'
+      - 'cmd/gox-probe/**'
+      - 'scripts/e2e/**'
+      - 'go.mod'
+      - '.github/workflows-test/pr-integration.yml'
+  workflow_dispatch:
+
+jobs:
+  app-automation:
+    name: 真实应用自动化矩阵
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: 安装 llvmpipe/字体依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgl1-mesa-dri libxkbcommon-x11-0 fonts-noto-cjk >/dev/null
+      - name: 运行应用矩阵（五态，UNSUPPORTED 不冒充成功）
+        run: bash scripts/e2e/run_app_automation.sh
+        env:
+          GOX_REPORT_JSON: report/app-automation.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-automation-report
+          path: report/

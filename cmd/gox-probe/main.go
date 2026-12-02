@@ -53,6 +53,12 @@ func main() {
 		err = cmdCapabilities(args)
 	case "apps":
 		err = cmdApps(args)
+	case "fuzz":
+		err = cmdFuzz(args)
+	case "stress":
+		err = cmdStress(args)
+	case "report":
+		err = cmdReport(args)
 	case "help", "-h", "--help":
 		usage()
 	default:
@@ -73,6 +79,9 @@ func usage() {
   run         执行 JSON 脚本（load→actions→snapshot→assert→golden 全流程）
   apps        列出已注册的真实应用
   apps run    运行真实应用（-app 名称 -script 交互脚本 -backend gpu）
+  fuzz run    固定种子随机交互，失败保存可复现现场（阶段 5）
+  stress run  长稳/压力测试：资源增长曲线 + 阈值判定（阶段 5）
+  report      统一结构化报告导出（summary.json/html + 分用例明细）（阶段 5）
   snapshot    单帧观测：截图 + 结构化节点树 + 布局
   golden      像素 Golden Diff（两张 PNG）
   capabilities 列出三端能力矩阵

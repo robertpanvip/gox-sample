@@ -50,5 +50,11 @@ __pycache__/
 # 阶段3应用自动化验证构建产物
 .gox-probe-stage3
 
+# 阶段5 AI 自动化验证构建产物
+.gox-probe-stage5
+
+# 阶段5统一报告导出目录（运行时生成，非源码）
+/report/
+
 # 阶段3运行生成的应用截图（非 golden 基线）
 testdata/apps/*.png
