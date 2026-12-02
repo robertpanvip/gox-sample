@@ -46,3 +46,9 @@ __pycache__/
 # 拆仓后残留的本地 Rust 构建产物（真仓库在 gox-backend）
 /backend/rust/rust/target/
 /testdata/probe/preview.png
+
+# 阶段3应用自动化验证构建产物
+.gox-probe-stage3
+
+# 阶段3运行生成的应用截图（非 golden 基线）
+testdata/apps/*.png

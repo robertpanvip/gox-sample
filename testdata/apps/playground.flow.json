@@ -1,0 +1,17 @@
+{
+  "snapshots": [
+    {"label": "@begin", "with_tree": true},
+    {"label": "after", "with_tree": true}
+  ],
+  "actions": [
+    {"kind": "click", "node_id": "data-action=theme"},
+    {"kind": "wait_idle"},
+    {"kind": "click", "node_id": "data-action=next"}
+  ],
+  "assertions": [
+    {"kind": "count", "node": "class=gx-sample-row", "count": 15},
+    {"kind": "count", "node": "class=gx-tool-btn", "count": 4},
+    {"kind": "exists", "node": "class=gx-editor"},
+    {"kind": "text", "text": "GX Playground"}
+  ]
+}

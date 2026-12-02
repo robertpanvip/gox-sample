@@ -1,0 +1,17 @@
+{
+  "snapshots": [
+    {"label": "@begin", "screenshot": true, "png_path": "/workspace/gox/testdata/apps/dash-before.png", "with_tree": true},
+    {"label": "after", "screenshot": true, "png_path": "/workspace/gox/testdata/apps/dash-after.png", "with_tree": true}
+  ],
+  "actions": [
+    {"kind": "click", "node_id": "data-action=tab-1"},
+    {"kind": "wait_idle"},
+    {"kind": "click", "node_id": "data-action=like"}
+  ],
+  "assertions": [
+    {"kind": "text", "text": "交互看板"},
+    {"kind": "exists", "node": "class=gx-metric-card"},
+    {"kind": "text", "text": "当前：性能"},
+    {"kind": "text", "text": "★ 已收藏"}
+  ]
+}

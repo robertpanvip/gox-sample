@@ -1,0 +1,17 @@
+{
+  "snapshots": [
+    {"label": "@begin", "with_tree": true},
+    {"label": "after", "with_tree": true}
+  ],
+  "actions": [
+    {"kind": "click", "node_id": "data-index=3"},
+    {"kind": "wait_idle"},
+    {"kind": "click", "node_id": "data-action=star"}
+  ],
+  "assertions": [
+    {"kind": "text", "text": "文件管理器"},
+    {"kind": "count", "node": "class=gx-file-row", "count": 7},
+    {"kind": "text", "text": "选中：notes.txt"},
+    {"kind": "text", "text": "★ 已收藏"}
+  ]
+}

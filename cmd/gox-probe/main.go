@@ -24,9 +24,15 @@ import (
 	skprobe "github.com/gox-projects/gox-backend/skia"
 	rustprobe "github.com/gox-projects/gox-backend/rust/go"
 	webprobe "github.com/gox-projects/gox-backend/web"
+	"github.com/robertpanvip/gox-sample/probe/apps"
 )
 
 func main() {
+	// 阶段 3：注册真实应用（playground/dashboard/filemanager 等）到 probe 全局表。
+	if err := apps.RegisterAll(); err != nil {
+		fmt.Fprintln(os.Stderr, "注册应用失败:", err)
+		os.Exit(1)
+	}
 	if len(os.Args) < 2 {
 		usage()
 		os.Exit(2)
@@ -45,6 +51,8 @@ func main() {
 		err = cmdGolden(args)
 	case "capabilities":
 		err = cmdCapabilities(args)
+	case "apps":
+		err = cmdApps(args)
 	case "help", "-h", "--help":
 		usage()
 	default:
@@ -63,6 +71,8 @@ func usage() {
 
 命令:
   run         执行 JSON 脚本（load→actions→snapshot→assert→golden 全流程）
+  apps        列出已注册的真实应用
+  apps run    运行真实应用（-app 名称 -script 交互脚本 -backend gpu）
   snapshot    单帧观测：截图 + 结构化节点树 + 布局
   golden      像素 Golden Diff（两张 PNG）
   capabilities 列出三端能力矩阵
