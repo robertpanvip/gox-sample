@@ -17,8 +17,9 @@ echo "[0/7] 校验 playground 示例（gox fmt -check + gox build -check 门禁�
 UI_DIR="$(cd "$(dirname "$0")/../ui" && pwd)"
 GOX_BIN="${GOX_BIN:-gox}"
 if [ ! -x "$GOX_BIN" ] && ! command -v "$GOX_BIN" >/dev/null 2>&1; then
-  echo "未找到 gox，先构建：go build -o gox ../../../cmd/gox"
-  (cd "$(dirname "$0")/../../.." && GOTOOLCHAIN="$GOTOOLCHAIN" GOPROXY="$GOPROXY" go build -o /tmp/gox ./cmd/gox)
+  # gox 命令在拆仓后迁至 gox-core/cmd/gox（原 gox/cmd/gox 已失效）。
+  echo "未找到 gox，先构建：go build -o /tmp/gox ../../../../gox-core/cmd/gox"
+  (cd "$(dirname "$0")/../../../../gox-core" && GOTOOLCHAIN="$GOTOOLCHAIN" GOPROXY="$GOPROXY" go build -o /tmp/gox ./cmd/gox)
   GOX_BIN=/tmp/gox
 fi
 GOX="$GOX_BIN" "$PY" "$UI_DIR/gen_samples.py"
@@ -59,7 +60,7 @@ fi
 echo "[2/7] 编译 Go wasm（js/wasm，含内建 LSP）..."
 # 内嵌类型层数据（goxlsp 类型诊断/类型感知补全），与 wasm 同工具链生成。
 # 生成器在拆仓后迁至 gox-core/cmd/gox-stdlib-gen（原 gox/cmd 路径已失效）。
-(cd ../../../gox-core && go run ./cmd/gox-stdlib-gen)
+(cd ../../../../gox-core && go run ./cmd/gox-stdlib-gen)
 GOOS=js GOARCH=wasm go build -o app.wasm .
 
 echo "[3/7] 拷贝 wasm_exec.js（Go 工具链运行时胶水）..."

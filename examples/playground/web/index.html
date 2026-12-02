@@ -2,6 +2,9 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
+  <!-- 移动端必须按设备宽度布局：否则浏览器默认 980px 布局视口，响应式断点
+       （<720 紧凑单列）永远不触发，窄屏下示例列表被挤出、页面横向溢出。 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GX Playground · WebAssembly · 内置 LSP</title>
   <style>
     body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;

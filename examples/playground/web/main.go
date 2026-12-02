@@ -53,6 +53,21 @@ func windowFirstLine(v *gxscene.Instance) string {
 	return "?"
 }
 
+// injectViewport 读浏览器视口并注入 ui，驱动响应式布局分派。
+// 用 document.documentElement.clientWidth/Height 而非 window.innerWidth：
+// 前者是布局视口（不含滚动条），与 GX 场景树的 1:1 像素布局一致。
+func injectViewport() {
+	w := js.Global().Get("document").Get("documentElement").Get("clientWidth").Int()
+	h := js.Global().Get("document").Get("documentElement").Get("clientHeight").Int()
+	if w <= 0 {
+		w = js.Global().Get("innerWidth").Int()
+	}
+	if h <= 0 {
+		h = js.Global().Get("innerHeight").Int()
+	}
+	ui.SetViewport(w, h)
+}
+
 // lsp 是浏览器内的语言服务会话。只跑编译器 + GX 语义规则，不启动 go build，
 // 因此 file:// 双击打开、完全离线也能诊断/补全。
 var lsp = goxlsp.New()
@@ -84,6 +99,12 @@ func main() {
 		js.Global().Get("document").Get("body").Call("setAttribute", "data-theme", "light")
 		ui.SetLightTheme(true)
 	}
+
+	// 注入浏览器视口：ui.Playground 的响应式布局（宽屏三列 / <1024 折叠预览 /
+	// <720 紧凑单列）完全由 ui.SetViewport 驱动。web 端必须在首帧 Render 前
+	// 注入真实视口，否则永远按默认 1360 走宽屏三列——窄容器（预览面板/手机）
+	// 下示例列表被挤出、横向溢出、顶部截断。Android 端同理（见 android/main.go）。
+	injectViewport()
 
 	win := gxweb.MustOpen("#app")
 	app, err := gxapp.OpenWith(gxapp.WindowConfig{Title: "GX Playground (Web)", Backend: "web"}, win)
@@ -209,6 +230,20 @@ func main() {
 	// run 解释当前源码并运行（供 Ctrl+Enter 快捷键；工具栏 Run 按钮走 GX 节点）。
 	g.Set("run", js.FuncOf(func(this js.Value, args []js.Value) any {
 		ui.TriggerRun()
+		return nil
+	}))
+	// setViewport：窗口尺寸变化时由 TS 注入新视口。更新 ui 视口后重建整棵树
+	// （与主题切换同机制），让响应式断点分派在 resize 后即时生效。
+	g.Set("setViewport", js.FuncOf(func(this js.Value, args []js.Value) any {
+		if len(args) >= 2 {
+			w, h := args[0].Int(), args[1].Int()
+			if w > 0 && h > 0 {
+				ui.SetViewport(w, h)
+				if rerr := app.Render(func() any { return ui.Playground() }); rerr != nil {
+					console.Call("error", "setViewport 重渲染失败: "+rerr.Error())
+				}
+			}
+		}
 		return nil
 	}))
 	g.Set("focus", js.FuncOf(func(this js.Value, args []js.Value) any {

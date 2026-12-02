@@ -909,6 +909,19 @@ async function boot(elements: Elements): Promise<void> {
   // 诊断通道：暴露 wasm_exec 实例供 E2E 深度探查事件机（PAUSE/事件派发）。
   (window as unknown as Record<string, unknown>)['__GO_INST__'] = go;
   const api: GoxPlaygroundAPI = await waitForGox();
+  // 响应式布局：首帧 wasm 已用 injectViewport 注入视口；这里再同步一次确保
+  // 与前端测量一致，并监听 resize 让断点分派（<720 紧凑 / <1024 折叠预览）即时生效。
+  const pushViewport = (): void => {
+    const w: number = document.documentElement.clientWidth || window.innerWidth;
+    const h: number = document.documentElement.clientHeight || window.innerHeight;
+    api.setViewport(w, h);
+  };
+  pushViewport();
+  let resizeTimer: number | undefined;
+  window.addEventListener("resize", (): void => {
+    if (resizeTimer !== undefined) window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(pushViewport, 120);
+  });
   bindKeyboard(elements, api);
   bindMobileInput(elements, api);
   // 等 GX 首帧把代码行挂到 DOM 后再实测字体宽度并注入，保证 caret 与点击换算同源。

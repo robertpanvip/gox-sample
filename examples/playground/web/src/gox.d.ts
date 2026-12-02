@@ -23,6 +23,8 @@ export interface GoxPlaygroundAPI {
   key(key: string, shift?: boolean, ctrl?: boolean): void;
   /** 解释当前源码并运行（Ctrl+Enter）。 */
   run(): void;
+  /** 注入浏览器视口（CSS px），驱动响应式布局；窗口 resize 时调用。 */
+  setViewport(width: number, height: number): void;
   /** 撤销一步编辑（Ctrl+Z）。 */
   undo(): void;
   /** 重做一步编辑（Ctrl+Shift+Z / Ctrl+Y）。 */

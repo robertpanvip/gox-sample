@@ -114,10 +114,15 @@ def compile_check(src, tmpdir, tag, out_name):
     go = os.path.join(tmpdir, out_name + ".go")
     with open(gx, "w", encoding="utf-8") as fh:
         fh.write(src)
+    # 拆仓后：编译检查的临时 module 需解析 gox-core（scene/signal/widgets）与
+    # gox 旧路径。两者分别 replace 到本地仓库；GOWORK=off 下不能只 replace gox。
+    gxcore = os.path.abspath(os.path.join(REPO_ROOT, "..", "gox-core"))
     code, out = run([
         GOX, "build", gx, "-o", go, "-check",
-        "-module", "github.com/robertpanvip/gox",
-        "-replace", "github.com/robertpanvip/gox=" + REPO_ROOT,
+        # gox build 把 -module 作为 runtime import 前缀（生成 .../runtime/scene），
+        # 这些包在拆仓后位于 gox-core，故 module 名必须用 gox-core 并 replace 到本地。
+        "-module", "github.com/robertpanvip/gox-core",
+        "-replace", "github.com/robertpanvip/gox-core=" + gxcore,
     ], env=build_env())
     return code == 0, out, go
 
