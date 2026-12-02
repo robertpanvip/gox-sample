@@ -346,7 +346,7 @@ func sampleRow(i int) *gxscene.Instance {
         data-index={strconv.Itoa(i)}
         onClick={() => loadSample(i)}
     >
-        {widgets.Text(gxscene.Props{"value": s.name, "size": widgets.FontBody, "weight": "bold", "tone": sampleRowFg(i)})}
+        {widgets.Text(gxscene.Props{"value": s.name, "size": widgets.FontBody, "weight": "bold", "tone": func() any { return sampleRowFg(i) }})}
         <div style={{ color: groupColor(s.group), fontSize: widgets.FontFootnote }}>{s.group + " · " + s.tag}</div>
     </div>
 }
@@ -389,7 +389,7 @@ func toolbar() *gxscene.Instance {
         {toolButton("运行", "play", "primary", "run", TriggerRun)}
         {toolButton("主题", "moon", "secondary", "theme", ToggleTheme)}
         {diagButton()}
-        {widgets.Text(gxscene.Props{"value": EditorStatus(), "size": widgets.FontFootnote, "tone": "muted"})}
+        {widgets.Text(gxscene.Props{"value": func() any { return EditorStatus() }, "size": widgets.FontFootnote, "tone": "muted"})}
     </div>
 }
 
@@ -506,7 +506,7 @@ func previewPane() *gxscene.Instance {
                 ⬤ 实时预览
             </div>
             {widgets.Text(gxscene.Props{
-                "value": samples()[sampleIndex].name + " · " + samples()[sampleIndex].desc,
+                "value": func() any { return samples()[sampleIndex].name + " · " + samples()[sampleIndex].desc },
                 "size": widgets.FontFootnote, "tone": "muted",
             })}
         </div>
