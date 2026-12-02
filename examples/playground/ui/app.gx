@@ -691,6 +691,10 @@ pub func KeyboardBar() *gxscene.Instance {
 // ---- 编辑器命令转发（装配层 ui.Editor* API 保持兼容）----
 
 pub func EditorInsert(s string)              { editorState.Insert(s) }
+// 输入法组字态：未上屏的临时串只在光标处叠加显示，不进文档 buffer。
+pub func EditorSetPreedit(s string)          { editorState.SetPreedit(s) }
+pub func EditorClearPreedit()                { editorState.ClearPreedit() }
+pub func EditorCommitPreedit()               { editorState.CommitPreedit() }
 pub func EditorBackspace()                   { editorState.Backspace() }
 pub func EditorNewline()                     { editorState.Newline() }
 pub func EditorMove(dln int, dcol int)       { editorState.Move(dln, dcol) }
