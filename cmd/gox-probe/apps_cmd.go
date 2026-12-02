@@ -74,6 +74,9 @@ type AppRunResult struct {
 	AssertsOK    bool                       `json:"asserts_ok"`
 	AssertsMsg   string                     `json:"asserts_msg,omitempty"`
 	Steps        []AppStep                  `json:"steps,omitempty"`
+	// ScreenshotSkipped 记录因后端不支持像素截图而跳过的截图请求（诚实降级，不假装成功）。
+	ScreenshotSkipped bool   `json:"screenshot_skipped,omitempty"`
+	Note              string `json:"note,omitempty"`
 	Error        string                     `json:"error,omitempty"`
 	Status       string                     `json:"status"` // PASS | FAIL | UNSUPPORTED
 }
@@ -142,15 +145,16 @@ func runApp(args []string) error {
 		})
 	}
 
+	caps := appDriver.Capabilities()
 	result := &AppRunResult{
 		App: *appName, AppTitle: blueprint.Title, Backend: *backend,
-		Capabilities: appDriver.Capabilities(), RealApp: true, Status: "PASS",
+		Capabilities: caps, RealApp: true, Status: "PASS",
 		AssertsOK: true, Snapshots: map[string]*probe.Snapshot{},
 	}
-	// 按后端声明的 RenderModes 选择离屏模式：gpu 用 gpu-offscreen，skia 用 cpu-raster。
-	// 不猜测、不硬编码——模式来自 Capabilities，避免传错导致伪失败。
+	// 按后端声明的 RenderModes 选择离屏模式：gpu 用 gpu-offscreen，skia 用 cpu-raster，
+	// web 用 dom-mirror。不猜测、不硬编码——模式来自 Capabilities，避免传错导致伪失败。
 	mode := probe.RenderModeGPUOffscreen
-	modes := appDriver.Capabilities().RenderModes
+	modes := caps.RenderModes
 	if len(modes) > 0 {
 		mode = modes[0]
 	}
@@ -182,12 +186,28 @@ func runApp(args []string) error {
 		}
 	}
 
+	// 截图能力降级：脚本请求了截图但后端不支持像素时，跳过截图、保留树快照，
+	// 并诚实标记 ScreenshotSkipped——不把"跳过"当"截图成功"，也不因此 FAIL。
+	// 典型场景：Web/native memDriver 有 DOM 镜像树但无光栅像素。
+	wantScreenshot := false
+	for _, req := range flow.Snapshots {
+		if req.Screenshot {
+			wantScreenshot = true
+			break
+		}
+	}
+	if wantScreenshot && !caps.Screenshot {
+		result.ScreenshotSkipped = true
+		result.Note = fmt.Sprintf("后端 %q 不支持像素截图（Screenshot=false），已跳过截图、仅保留结构化树快照", *backend)
+	}
+	shotOK := func(req bool) bool { return req && caps.Screenshot }
+
 	// @begin 快照（动作前）。
 	for _, req := range flow.Snapshots {
 		if !strings.HasPrefix(req.Label, "@begin") {
 			continue
 		}
-		snap, err := appDriver.Snapshot(probe.SnapshotOpts{Screenshot: req.Screenshot, PNGPath: req.PNGPath, WithTree: req.WithTree})
+		snap, err := appDriver.Snapshot(probe.SnapshotOpts{Screenshot: shotOK(req.Screenshot), PNGPath: req.PNGPath, WithTree: req.WithTree})
 		if err != nil {
 			result.Status, result.Error = "FAIL", fmt.Sprintf("snapshot %s: %v", req.Label, err)
 			return writeJSON(*out, result)
@@ -212,7 +232,7 @@ func runApp(args []string) error {
 		if strings.HasPrefix(req.Label, "@begin") {
 			continue
 		}
-		snap, err := appDriver.Snapshot(probe.SnapshotOpts{Screenshot: req.Screenshot, PNGPath: req.PNGPath, WithTree: req.WithTree})
+		snap, err := appDriver.Snapshot(probe.SnapshotOpts{Screenshot: shotOK(req.Screenshot), PNGPath: req.PNGPath, WithTree: req.WithTree})
 		if err != nil {
 			result.Status, result.Error = "FAIL", fmt.Sprintf("snapshot %s: %v", req.Label, err)
 			return writeJSON(*out, result)

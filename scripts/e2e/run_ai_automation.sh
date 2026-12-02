@@ -59,17 +59,27 @@ echo "stress/dashboard/gpu status=$st samples=$samples"
 
 echo ""
 echo "============ report: 五态聚合（UNSUPPORTED 不并入 Pass） ============"
-"$PROBE_BIN" apps run -app dashboard -backend web -script testdata/apps/dashboard.flow.json \
-  -out "$WORK/web.json" >/dev/null 2>&1
-webst=$(status_of "$WORK/web.json")
+# Web 已实现 AppDriver（阶段 6），apps run 现为真实 PASS；用 Web 的真实能力声明
+# 生成一个 L3 视觉 UNSUPPORTED fixture（Web 无像素回读，视觉对比天然不可判定），
+# 验证 report 聚合不会把 UNSUPPORTED 当成 Pass。fixture 内容来自 capabilities 实测。
+"$PROBE_BIN" capabilities >"$WORK/caps.json" 2>/dev/null
+python3 -c "
+import json
+caps=json.load(open('$WORK/caps.json'))
+web=[c for c in caps if c.get('backend')=='web']
+assert web and not web[0].get('pixel_readback',False) and not web[0].get('readback',False), 'web 必须诚实声明无像素回读'
+json.dump({'status':'UNSUPPORTED','backend':'web','reason':'L3 视觉对比：Web 无像素回读，不可判定','declared_unsupported':web[0].get('unsupported',[])},open('$WORK/web-visual.json','w'))
+" 2>/dev/null
+webok=$?
+[ "$webok" -eq 0 ] && record "caps/web-honesty" PASS "" || record "caps/web-honesty" FAIL "web capabilities 未诚实声明无回读"
+
 "$PROBE_BIN" report export \
   -in "$WORK/fuzz1.json" -case fuzz=dashboard/gpu \
   -in "$WORK/stress.json" -case stress=dashboard/gpu \
-  -in "$WORK/web.json" -case app=dashboard/web \
+  -in "$WORK/web-visual.json" -case visual=web/gpu \
   -title "阶段5 AI 自动化报告" -out "$WORK/report" >/dev/null 2>"$WORK/report.err"
 overall=$(python3 -c "import json;print(json.load(open('$WORK/report/summary.json'))['summary']['overall'])" 2>/dev/null || echo FAIL)
-echo "web status=$webst report overall=$overall"
-[ "$webst" = "UNSUPPORTED" ] && record "apps/dashboard/web" UNSUPPORTED "" || record "apps/dashboard/web" FAIL "web 应 UNSUPPORTED, got $webst"
+echo "web 视觉 UNSUPPORTED fixture; report overall=$overall"
 [ "$overall" = "UNSUPPORTED" ] && record "report/aggregation" PASS "" || record "report/aggregation" FAIL "overall=$overall（应为 UNSUPPORTED，不并入 Pass）"
 
 [ -f "$WORK/report/summary.json" ] && [ -f "$WORK/report/summary.html" ] \
