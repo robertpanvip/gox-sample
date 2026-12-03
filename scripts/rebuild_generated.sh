@@ -10,6 +10,11 @@
 # 前置：兄弟仓 ../gox-core 存在（CI 已 checkout；本地需与 gox-core 同级放置）。
 # 环境变量：
 #   GOX_BIN  指定现成的 gox 二进制路径，跳过构建步骤（可选）。
+#
+# 注意：gox 逐文件 build 只扫描同目录 .gx 拿组件契约，拿不到 gox-core/widgets
+# 的 struct props 定义，因此 widgets.Text(gxscene.Props{...}) 会原样保留，与
+# 已迁移到强类型 props 的 widgets 签名冲突。重建后再跑 propsmigrate，把这类
+# 遗留调用转成最新写法，保证 clone 后一键重建即可编译。
 
 set -euo pipefail
 
@@ -42,6 +47,7 @@ if [ ${#PRODUCTS[@]} -eq 0 ]; then
 fi
 
 echo "重建 ${#PRODUCTS[@]} 个产物 ..."
+BUILT=()
 for go_path in "${PRODUCTS[@]}"; do
   gx_path="${go_path%.go}.gx"
   if [ ! -f "$gx_path" ]; then
@@ -50,6 +56,14 @@ for go_path in "${PRODUCTS[@]}"; do
   fi
   "$GOX" build "$gx_path" -o "$go_path" >/dev/null
   echo "  OK  $go_path"
+  BUILT+=("$go_path")
 done
+
+# 3) props 迁移：把遗留的 widgets.Xxx(gxscene.Props{...}) 转成强类型 struct props。
+#    工具对无目标调用的产物幂等（直接跳过），对所有产物统一跑一遍即可。
+if [ ${#BUILT[@]} -gt 0 ]; then
+  echo "迁移强类型 props（最新写法）..."
+  GOWORK=off go run ./scripts/propsmigrate "${BUILT[@]}"
+fi
 
 echo "产物重建完成。"
