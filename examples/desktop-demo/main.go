@@ -154,10 +154,10 @@ func main() {
 			if n := findNode(app, ev.NodeID); n != nil {
 				// 点击聚焦语义（同浏览器）：点输入框聚焦，点其他区域失焦。
 				widgets.Focus(n)
-				n.DispatchBubble("onClick", gxscene.EventContext{
+				n.DispatchBubble("onClick", scene.EventContext{
 					Raw: "rust-pointer",
-					Synthetic: &gxscene.SyntheticEvent{
-						Type:          gxscene.EvClick,
+					Synthetic: &scene.SyntheticEvent{
+						Type:          scene.EvClick,
 						NativeName:    "onClick",
 						Target:        n,
 						CurrentTarget: n,
