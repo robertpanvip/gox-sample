@@ -3,8 +3,8 @@
 package main
 
 import (
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	app "github.com/robertpanvip/gox-core/runtime/app"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	rb "github.com/gox-projects/gox-backend/rust/go"
 )
 
@@ -15,11 +15,11 @@ func main() {
 	s.Toggle_todo("2") // 完成第 2 项 → 删除线
 	_ = s
 
-	handle := gxapp.Use(rb.NewBackend())
-	nop := gxscene.Handler(func(ctx gxscene.EventContext) {})
+	handle := app.Use(rb.NewBackend())
+	nop := scene.Handler(func(ctx scene.EventContext) {})
 	app, err := handle.Render(func() any {
 		return Build_todo_view(nop)
-	}, gxapp.WindowConfig{Title: "Todo (GX port)", Width: 400, Height: 300})
+	}, app.WindowConfig{Title: "Todo (GX port)", Width: 400, Height: 300})
 	if err != nil {
 		panic(err)
 	}

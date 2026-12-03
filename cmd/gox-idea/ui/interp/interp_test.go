@@ -8,7 +8,7 @@ import (
 
 	"github.com/robertpanvip/gox-core/runtime/signal"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
 // TestInterpretSamples 逐个解释 15 个 demo 源码，确保都能产出场景树。
@@ -35,7 +35,7 @@ func TestInterpretSamples(t *testing.T) {
 	}
 }
 
-func containsKind(n *gxscene.Node, kind string) bool {
+func containsKind(n *scene.Node, kind string) bool {
 	if n == nil { return false }
 	if n.Kind == kind { return true }
 	for _, c := range n.Children { if containsKind(c, kind) { return true } }
@@ -46,7 +46,7 @@ func containsKind(n *gxscene.Node, kind string) bool {
 func TestInterpretCounterRuns(t *testing.T) {
 	src := `sig count = 0
 func inc() { count = count + 1 }
-func view() *gxscene.Instance {
+func view() *scene.Instance {
     return <button onClick={inc}>Count: {count}</button>
 }`
 	res, err := Interpret(src)
@@ -58,7 +58,7 @@ func view() *gxscene.Instance {
 
 // TestInterpretNestedElements 验证多层嵌套元素。
 func TestInterpretNestedElements(t *testing.T) {
-	src := `func view() *gxscene.Instance {
+	src := `func view() *scene.Instance {
     return <div><span>hello</span><b>world</b></div>
 }`
 	res, err := Interpret(src)
@@ -78,7 +78,7 @@ func TestInterpretRequiresView(t *testing.T) {
 func TestInterpretReactive(t *testing.T) {
 	src := `sig count = 0
 func inc() { count = count + 1 }
-func view() *gxscene.Instance {
+func view() *scene.Instance {
     return <button onClick={inc}>Count: {count}</button>
 }`
 	res, err := Interpret(src)
@@ -87,9 +87,9 @@ func view() *gxscene.Instance {
 	res.Instance.BindStructural(signal.Effect)
 	root := res.Instance.Root()
 	// 找到 button 节点
-	var btn *gxscene.Node
-	var find func(*gxscene.Node)
-	find = func(n *gxscene.Node) {
+	var btn *scene.Node
+	var find func(*scene.Node)
+	find = func(n *scene.Node) {
 		if n == nil { return }
 		if n.Kind == "button" { btn = n }
 		for _, c := range n.Children { find(c) }
@@ -97,15 +97,15 @@ func view() *gxscene.Instance {
 	find(root)
 	if btn == nil { t.Fatal("找不到 button") }
 	// 派发点击
-	if !btn.Dispatch("onClick", gxscene.EventContext{}) {
+	if !btn.Dispatch("onClick", scene.EventContext{}) {
 		t.Fatal("事件派发失败：handler 类型不对")
 	}
 	// 检查文本节点更新为 Count: 1
 	var texts []string
-	var collect func(*gxscene.Node)
-	collect = func(n *gxscene.Node) {
+	var collect func(*scene.Node)
+	collect = func(n *scene.Node) {
 		if n == nil { return }
-		if n.Type == gxscene.NodeText && n.Text != "" { texts = append(texts, n.Text) }
+		if n.Type == scene.NodeText && n.Text != "" { texts = append(texts, n.Text) }
 		for _, c := range n.Children { collect(c) }
 	}
 	collect(root)

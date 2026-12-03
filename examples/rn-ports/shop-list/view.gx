@@ -5,12 +5,12 @@
 // 忽略 borderBottomWidth/Color → 桌面端列表行之间无分隔线（三端不一致）。
 package main
 
-import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+import scene "github.com/robertpanvip/gox-core/runtime/scene"
 
 // FoodRow 单个商品行：对齐 RN renderRow 的 foodsCell（图 + 标题/热量 + 底部分隔线）。
-pub func FoodRow(props gxscene.Props) *gxscene.Instance {
-    name := gxscene.get[string](props, "name")
-    calory := gxscene.get[string](props, "calory")
+pub func FoodRow(props scene.Props) *scene.Instance {
+    name := scene.get[string](props, "name")
+    calory := scene.get[string](props, "calory")
     n := name()
     c := calory()
 
@@ -34,7 +34,7 @@ pub func FoodRow(props gxscene.Props) *gxscene.Instance {
 }
 
 // Build_shop_list_view 商品列表页：4 行商品，每行带底部分隔线。
-pub func Build_shop_list_view(handler gxscene.Handler) *gxscene.Instance {
+pub func Build_shop_list_view(handler scene.Handler) *scene.Instance {
     return <div flex="1" bg="#f5f5f5" align-items="center" padding-top="20">
         <FoodRow name="苹果" calory="52 千卡/100克" handler={handler}/>
         <FoodRow name="香蕉" calory="89 千卡/100克" handler={handler}/>

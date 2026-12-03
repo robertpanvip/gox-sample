@@ -158,7 +158,7 @@ func scenarioLongSource() string {
 	for i := 0; i < 120; i++ {
 		fmt.Fprintf(&b, "sig var%03d = %d // 代码行%03d\n", i, i*10, i)
 	}
-	b.WriteString("func view() *gxscene.Instance { return nil }\n")
+	b.WriteString("func view() *scene.Instance { return nil }\n")
 	return b.String()
 }
 
@@ -171,7 +171,7 @@ func scenarioIdle(t *testing.T, p probe.AppDriver) {
 }
 
 // initialHelloSource 是 01_hello.gx 示例的固定源码（11 行）。
-const initialHelloSource = "package main\n\nimport (\n    gxscene \"github.com/robertpanvip/gox-core/runtime/scene\"\n)\n\n// sig 声明 + 裸读（编译器自动补 ()）\nsig name = \"GX\"\nfunc view() *gxscene.Instance {\n    return <div>Hello, {name}!</div>\n}"
+const initialHelloSource = "package main\n\nimport (\n    scene \"github.com/robertpanvip/gox-core/runtime/scene\"\n)\n\n// sig 声明 + 裸读（编译器自动补 ()）\nsig name = \"GX\"\nfunc view() *scene.Instance {\n    return <div>Hello, {name}!</div>\n}"
 
 // scenarioReset 把真实 IDE 恢复到确定的初始态。
 // 因为 tabSources 是包级全局、测试间会残留（前序测试可能把长文档存进 01），

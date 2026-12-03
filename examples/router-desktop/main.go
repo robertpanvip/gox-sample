@@ -10,8 +10,8 @@ import (
 	"time"
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	app "github.com/robertpanvip/gox-core/runtime/app"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	gxrouter "github.com/robertpanvip/gox-core/runtime/router"
 )
 
@@ -39,29 +39,29 @@ func (m *manualFrames) trigger() {
 }
 
 func page(bg, title, sub string) gxrouter.View {
-	return func(r *gxrouter.Router) *gxscene.Instance {
-		return gxscene.Render(gxscene.Template{
-			Ops: []gxscene.Op{
-				{Code: gxscene.OpElem, Arg: "div"},
-				{Code: gxscene.OpAttr, Key: "width", Arg: "720"},
-				{Code: gxscene.OpAttr, Key: "height", Arg: "440"},
-				{Code: gxscene.OpAttr, Key: "bg", Arg: bg},
-				{Code: gxscene.OpAttr, Key: "flex-direction", Arg: "column"},
-				{Code: gxscene.OpAttr, Key: "align-items", Arg: "center"},
-				{Code: gxscene.OpAttr, Key: "justify-content", Arg: "center"},
-				{Code: gxscene.OpAttr, Key: "padding", Arg: "20"},
-				{Code: gxscene.OpElem, Arg: "div"},
-				{Code: gxscene.OpAttr, Key: "color", Arg: "#ffffff"},
-				{Code: gxscene.OpAttr, Key: "font-size", Arg: "72"},
-				{Code: gxscene.OpAttr, Key: "weight", Arg: "bold"},
-				{Code: gxscene.OpChildText, Arg: title},
-				{Code: gxscene.OpClose},
-				{Code: gxscene.OpElem, Arg: "div"},
-				{Code: gxscene.OpAttr, Key: "color", Arg: "#e8eefc"},
-				{Code: gxscene.OpAttr, Key: "font-size", Arg: "22"},
-				{Code: gxscene.OpChildText, Arg: sub},
-				{Code: gxscene.OpClose},
-				{Code: gxscene.OpClose},
+	return func(r *gxrouter.Router) *scene.Instance {
+		return scene.Render(scene.Template{
+			Ops: []scene.Op{
+				{Code: scene.OpElem, Arg: "div"},
+				{Code: scene.OpAttr, Key: "width", Arg: "720"},
+				{Code: scene.OpAttr, Key: "height", Arg: "440"},
+				{Code: scene.OpAttr, Key: "bg", Arg: bg},
+				{Code: scene.OpAttr, Key: "flex-direction", Arg: "column"},
+				{Code: scene.OpAttr, Key: "align-items", Arg: "center"},
+				{Code: scene.OpAttr, Key: "justify-content", Arg: "center"},
+				{Code: scene.OpAttr, Key: "padding", Arg: "20"},
+				{Code: scene.OpElem, Arg: "div"},
+				{Code: scene.OpAttr, Key: "color", Arg: "#ffffff"},
+				{Code: scene.OpAttr, Key: "font-size", Arg: "72"},
+				{Code: scene.OpAttr, Key: "weight", Arg: "bold"},
+				{Code: scene.OpChildText, Arg: title},
+				{Code: scene.OpClose},
+				{Code: scene.OpElem, Arg: "div"},
+				{Code: scene.OpAttr, Key: "color", Arg: "#e8eefc"},
+				{Code: scene.OpAttr, Key: "font-size", Arg: "22"},
+				{Code: scene.OpChildText, Arg: sub},
+				{Code: scene.OpClose},
+				{Code: scene.OpClose},
 			},
 			N: 0,
 		})
@@ -78,8 +78,8 @@ func main() {
 	frames := &manualFrames{}
 	r.SetFrameScheduler(frames)
 
-	handle := gxapp.Use(rb.NewBackend())
-	cfg := gxapp.WindowConfig{Title: "GoX-Router-Demo", Width: 720, Height: 440}
+	handle := app.Use(rb.NewBackend())
+	cfg := app.WindowConfig{Title: "GoX-Router-Demo", Width: 720, Height: 440}
 	app, err := handle.Render(func() any { return r.View() }, cfg)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Render:", err)

@@ -1,7 +1,7 @@
 package d11
 
 import (
-    gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+    scene "github.com/robertpanvip/gox-core/runtime/scene"
     "fmt"
 )
 
@@ -17,6 +17,6 @@ switch v.(type) {
     if __gx_v_11_5, __gx_ok_11_5 := v.(string); __gx_ok_11_5 { v := __gx_v_11_5; return fmt.Sprint("str:", v) }
     return fmt.Sprint("int:", v)
 }
- func View() *gxscene.Instance {
-    return gxscene.Render(gxscene.Template{Ops:[]gxscene.Op{gxscene.Op{Code:gxscene.OpElem,Arg:"div",},gxscene.Op{Code:gxscene.OpDynAttr,Key:"style",Slot:0,},gxscene.Op{Code:gxscene.OpElem,Arg:"span",},gxscene.Op{Code:gxscene.OpDynAttr,Key:"style",Slot:1,},gxscene.Op{Code:gxscene.OpDynChild,Slot:2,},gxscene.Op{Code:gxscene.OpClose,},gxscene.Op{Code:gxscene.OpElem,Arg:"span",},gxscene.Op{Code:gxscene.OpDynAttr,Key:"style",Slot:3,},gxscene.Op{Code:gxscene.OpDynChild,Slot:4,},gxscene.Op{Code:gxscene.OpClose,},gxscene.Op{Code:gxscene.OpClose,},},N:5,}, func() any{ return gxscene.Style{FlexDirection:"column",Gap:"6",} }, func() any{ return gxscene.Style{Color:"#9cdcfe",} }, func() any{ return show(7) }, func() any{ return gxscene.Style{Color:"#c3e88d",} }, func() any{ return show("gx") })
+ func View() *scene.Instance {
+    return scene.Render(scene.Template{Ops:[]scene.Op{scene.Op{Code:scene.OpElem,Arg:"div",},scene.Op{Code:scene.OpDynAttr,Key:"style",Slot:0,},scene.Op{Code:scene.OpElem,Arg:"span",},scene.Op{Code:scene.OpDynAttr,Key:"style",Slot:1,},scene.Op{Code:scene.OpDynChild,Slot:2,},scene.Op{Code:scene.OpClose,},scene.Op{Code:scene.OpElem,Arg:"span",},scene.Op{Code:scene.OpDynAttr,Key:"style",Slot:3,},scene.Op{Code:scene.OpDynChild,Slot:4,},scene.Op{Code:scene.OpClose,},scene.Op{Code:scene.OpClose,},},N:5,}, func() any{ return scene.Style{FlexDirection:"column",Gap:"6",} }, func() any{ return scene.Style{Color:"#9cdcfe",} }, func() any{ return show(7) }, func() any{ return scene.Style{Color:"#c3e88d",} }, func() any{ return show("gx") })
 }

@@ -17,7 +17,7 @@
 └── gox-sample/    本仓：命令行工具 + 依赖后端的平台示例
 ```
 
-后端只依赖 `gox-core` 的 `gxapp.Backend` 契约，`go list -deps` 确认 core 对后端零编译依赖。本仓的示例通过 `replace ... => ../gox-core` / `../gox-backend/...` 引用相邻两仓。
+后端只依赖 `gox-core` 的 `app.Backend` 契约，`go list -deps` 确认 core 对后端零编译依赖。本仓的示例通过 `replace ... => ../gox-core` / `../gox-backend/...` 引用相邻两仓。
 
 ## GX 源码与编译产物
 

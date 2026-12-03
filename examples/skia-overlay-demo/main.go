@@ -11,52 +11,52 @@ import (
 	"time"
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	app "github.com/robertpanvip/gox-core/runtime/app"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	widgets "github.com/robertpanvip/gox-core/widgets"
 )
 
-func textNode(value, color, size string) *gxscene.Instance {
-	return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{
-		{Code: gxscene.OpElem, Arg: "span"},
-		{Code: gxscene.OpAttr, Key: "color", Arg: color},
-		{Code: gxscene.OpAttr, Key: "font-size", Arg: size},
-		{Code: gxscene.OpChildText, Arg: value},
-		{Code: gxscene.OpClose},
+func textNode(value, color, size string) *scene.Instance {
+	return scene.Render(scene.Template{Ops: []scene.Op{
+		{Code: scene.OpElem, Arg: "span"},
+		{Code: scene.OpAttr, Key: "color", Arg: color},
+		{Code: scene.OpAttr, Key: "font-size", Arg: size},
+		{Code: scene.OpChildText, Arg: value},
+		{Code: scene.OpClose},
 	}})
 }
 
-func menuItem(label string) *gxscene.Instance {
-	return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{
-		{Code: gxscene.OpElem, Arg: "div"},
-		{Code: gxscene.OpAttr, Key: "padding", Arg: "8"},
-		{Code: gxscene.OpAttr, Key: "font-size", Arg: "15"},
-		{Code: gxscene.OpAttr, Key: "color", Arg: widgets.ThemeText},
-		{Code: gxscene.OpChildText, Arg: label},
-		{Code: gxscene.OpClose},
+func menuItem(label string) *scene.Instance {
+	return scene.Render(scene.Template{Ops: []scene.Op{
+		{Code: scene.OpElem, Arg: "div"},
+		{Code: scene.OpAttr, Key: "padding", Arg: "8"},
+		{Code: scene.OpAttr, Key: "font-size", Arg: "15"},
+		{Code: scene.OpAttr, Key: "color", Arg: widgets.ThemeText},
+		{Code: scene.OpChildText, Arg: label},
+		{Code: scene.OpClose},
 	}})
 }
 
 func main() {
 	state := widgets.NewPopoverState(true)
-	handle := gxapp.Use(rb.NewBackend())
+	handle := app.Use(rb.NewBackend())
 	app, err := handle.Render(func() any {
-		return widgets.Col(gxscene.Props{
+		return widgets.Col(scene.Props{
 			"width": "640", "height": "480", "padding": "24", "gap": "16",
 			"bg": widgets.ThemeBg, "align": "center",
 			"children": func() any {
 				return []any{
 					textNode("Popover / Select 浮层验证 (Rust)", widgets.ThemeAccent, "20"),
-					widgets.Popover(gxscene.Props{
+					widgets.Popover(scene.Props{
 						"state":     state,
 						"placement": "bottom-start",
 						"offset":    "8",
 						"width":     "180",
 						"trigger": func() any {
-							return widgets.Button(gxscene.Props{"label": "选择项 ▾", "variant": "primary"})
+							return widgets.Button(scene.Props{"label": "选择项 ▾", "variant": "primary"})
 						},
 						"content": func() any {
-							return widgets.Col(gxscene.Props{
+							return widgets.Col(scene.Props{
 								"gap": "2",
 								"children": func() any {
 									return []any{
@@ -72,7 +72,7 @@ func main() {
 				}
 			},
 		})
-	}, gxapp.WindowConfig{Title: "Overlay Demo (Rust)", Width: 640, Height: 480})
+	}, app.WindowConfig{Title: "Overlay Demo (Rust)", Width: 640, Height: 480})
 	if err != nil {
 		panic(err)
 	}

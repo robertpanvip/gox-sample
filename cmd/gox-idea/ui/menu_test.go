@@ -4,24 +4,24 @@ import (
 	"strings"
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/runtime/signal"
 )
 
 // rendered 构造场景并接线响应式（单测里 Branch/浮层需要手动 BindReactive，
 // 与 widgets/popover_test.go 同款处理；app.Render 会自动做这一步）。
-func rendered() *gxscene.Node {
+func rendered() *scene.Node {
 	inst := Playground()
 	inst.BindReactive(signal.Effect)
 	return inst.Root()
 }
 
 // treeContainsText 递归查找文本节点是否包含子串（菜单挂载断言用）。
-func treeContainsText(n *gxscene.Node, sub string) bool {
+func treeContainsText(n *scene.Node, sub string) bool {
 	if n == nil {
 		return false
 	}
-	if n.Type == gxscene.NodeText && strings.Contains(n.Text, sub) {
+	if n.Type == scene.NodeText && strings.Contains(n.Text, sub) {
 		return true
 	}
 	for _, c := range n.Children {

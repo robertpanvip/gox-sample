@@ -3,17 +3,17 @@
 package main
 
 import (
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	app "github.com/robertpanvip/gox-core/runtime/app"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	rb "github.com/gox-projects/gox-backend/rust/go"
 )
 
 func main() {
-	handle := gxapp.Use(rb.NewBackend())
-	nop := gxscene.Handler(func(ctx gxscene.EventContext) {})
+	handle := app.Use(rb.NewBackend())
+	nop := scene.Handler(func(ctx scene.EventContext) {})
 	app, err := handle.Render(func() any {
 		return Build_card_shadow_view(nop)
-	}, gxapp.WindowConfig{Title: "Card Shadow (GX port)", Width: 420, Height: 400})
+	}, app.WindowConfig{Title: "Card Shadow (GX port)", Width: 420, Height: 400})
 	if err != nil {
 		panic(err)
 	}

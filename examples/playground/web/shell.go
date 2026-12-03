@@ -9,7 +9,7 @@ import (
 // 抽成纯函数便于单测（不依赖 ui.EditorText 全局态）。它只依赖标准库，
 // 因此放在无 build tag 的文件里，native go test 也能直接覆盖。
 func wrapWithRuntimeShell(goSource string) (string, error) {
-	body := strings.ReplaceAll(goSource, "gxscene2", "gxscene")
+	body := strings.ReplaceAll(goSource, "gxscene2", "scene")
 
 	// 注入运行壳 import。优先塞进已有的 `import (` 块；否则在 package 后新建块。
 	shellImports := "\tgxapp \"github.com/robertpanvip/gox-core/runtime/app\"\n" +
@@ -29,9 +29,9 @@ func wrapWithRuntimeShell(goSource string) (string, error) {
 		body += `
 
 func main() {
-	win, err := gxweb.Open("#preview-target")
+	win, err := web.Open("#preview-target")
 	if err != nil { return }
-	app, err := gxapp.OpenWith(gxapp.WindowConfig{Title: "preview", Backend: "web"}, win)
+	app, err := app.OpenWith(app.WindowConfig{Title: "preview", Backend: "web"}, win)
 	if err != nil { return }
 	app.SetUIExecutor(win)
 	app.SetFrameClock(win.FrameClock())

@@ -12,7 +12,7 @@
 // GX 书写约定：组件名大写开头（<CalcButton/>），原生标签小写（<div/>）。
 package main
 
-import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+import scene "github.com/robertpanvip/gox-core/runtime/scene"
 
 // is_numeric_name 对齐 RN !isNaN(Number(name))：纯数字按钮名。
 func is_numeric_name(s string) bool {
@@ -24,10 +24,10 @@ func is_numeric_name(s string) bool {
 }
 
 // CalcButton 对齐 RN class CalcButton：TouchableHighlight(样式 button + 数字键变体) + Text。
-// onPress 回调经 props.onPress 回传按钮名（GX 用 gxscene.Handler 事件包装）。
-pub func CalcButton(props gxscene.Props) *gxscene.Instance {
-    label := gxscene.get[string](props, "label")
-    on_press := gxscene.get[gxscene.Handler](props, "onPress")
+// onPress 回调经 props.onPress 回传按钮名（GX 用 scene.Handler 事件包装）。
+pub func CalcButton(props scene.Props) *scene.Instance {
+    label := scene.get[string](props, "label")
+    on_press := scene.get[scene.Handler](props, "onPress")
     bg := "#eeeeee"
     if is_numeric_name(label()) {
         bg = "#fcfcfc"
@@ -44,8 +44,8 @@ pub func CalcButton(props gxscene.Props) *gxscene.Instance {
 }
 
 // build_calc_view 构建与 RN render() 一一对应的场景树。
-// display: 当前显示文本；on_press: 按钮回调（由调用方包成 gxscene.Handler）。
-pub func build_calc_view(display string, on_press gxscene.Handler) *gxscene.Instance {
+// display: 当前显示文本；on_press: 按钮回调（由调用方包成 scene.Handler）。
+pub func build_calc_view(display string, on_press scene.Handler) *scene.Instance {
     return <div flex-direction="column"
         flex="1"
         bg="#dddddd"

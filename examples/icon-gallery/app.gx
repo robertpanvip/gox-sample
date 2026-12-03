@@ -13,15 +13,15 @@
 package main
 
 import (
-    gxscene "github.com/robertpanvip/gox-core/runtime/scene"
-    gxapp "github.com/robertpanvip/gox-core/runtime/app"
+    scene "github.com/robertpanvip/gox-core/runtime/scene"
+    app "github.com/robertpanvip/gox-core/runtime/app"
     gxicon "github.com/robertpanvip/gox-core/runtime/icon"
     widgets "github.com/robertpanvip/gox-core/widgets"
     "fmt"
 )
 
 // NamedDemo 具名组件演示行：直接以组件形式引用预制图标，size/color/tone 由 props 决定。
-pub func NamedDemo(props gxscene.Props) *gxscene.Instance {
+pub func NamedDemo(props scene.Props) *scene.Instance {
     return <div flex-direction="row" gap="18" align="center">
         <widgets.iconHouse size="28" tone="blue"/>
         <widgets.iconSearch size="28" tone="primary"/>
@@ -36,7 +36,7 @@ func main() {
     // 显式类型注解，让 <For> 推断 ForGetterOf[string]（否则外部函数返回值退化为 any）。
     var names []string = gxicon.names()
 
-    app, err := gxapp.open({title:"Gox Icon Gallery", width:980, height:760})
+    app, err := app.open({title:"Gox Icon Gallery", width:980, height:760})
     if err != nil { panic(err) }
     defer app.close()
 

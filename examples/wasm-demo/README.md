@@ -4,7 +4,7 @@
 
 ## 目录说明
 
-- `main.go`（`//go:build js && wasm`）：装配层 + 计数器场景树。场景树等价于 GX 编译器从 JSX 产出的 `gxscene.Render(Template{...})`，可直接替换为 `.gx` 编译产物。
+- `main.go`（`//go:build js && wasm`）：装配层 + 计数器场景树。场景树等价于 GX 编译器从 JSX 产出的 `scene.Render(Template{...})`，可直接替换为 `.gx` 编译产物。
 - `main_stub.go`：native 下的空 `main`，让 `go build ./...` 不因 build tag 报错。
 - `src/main.ts`：**严格 TypeScript** 前端加载器（fetch → instantiateStreaming → go.run + 错误呈现）。
 - `src/wasm-exec.d.ts`：wasm_exec.js 全局 `Go` 的最小严格类型声明。
@@ -31,7 +31,7 @@ npm run build            # tsc → dist/main.js
 
 `tsconfig.json` 开启的严格项：`strict`、`noImplicitAny`、`strictNullChecks`、`useUnknownInCatchVariables`（catch 用 `unknown` + 类型守卫）、`noUnusedLocals/Parameters`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`、`noPropertyAccessFromIndexSignature`、`noImplicitReturns`、`noFallthroughCasesInSwitch`、`noImplicitOverride`、`verbatimModuleSyntax`。前端源码不含任何 `any`；wasm_exec.js 是 Go 工具链生成的运行时胶水，仅通过 `wasm-exec.d.ts` 以只读类型接入。
 
-点击「点我 +1」：signal 写入 → gxapp 精确更新场景树文本 → Web 后端按 `ChangeSetText` 增量打补丁到 DOM —— 与桌面 Rust/wgpu 后端走的是同一条 gxapp 帧管线。
+点击「点我 +1」：signal 写入 → app 精确更新场景树文本 → Web 后端按 `ChangeSetText` 增量打补丁到 DOM —— 与桌面 Rust/wgpu 后端走的是同一条 app 帧管线。
 
 ## 与 GX 配合
 
@@ -45,7 +45,7 @@ npm run build            # tsc → dist/main.js
 
 ## 后端能力对照
 
-| gxapp 契约 | Web 后端实现 |
+| app 契约 | Web 后端实现 |
 |---|---|
 | `Window` | `Open`/`Draw`/`Run`(立即返回)/`Close`/`Config` |
 | `FramePresenter` | `Present`：首帧/FullSync 全量重建，其余按 Changes 增量 |

@@ -14,8 +14,8 @@ import (
 	"time"
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	app "github.com/robertpanvip/gox-core/runtime/app"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/showcase"
 	widgets "github.com/robertpanvip/gox-core/widgets"
 )
@@ -25,7 +25,7 @@ func init() { runtime.LockOSThread() }
 const W = 900
 const H = 4400
 
-func toAny(kids ...*gxscene.Instance) []any {
+func toAny(kids ...*scene.Instance) []any {
 	out := make([]any, len(kids))
 	for i, k := range kids {
 		out[i] = k
@@ -33,19 +33,19 @@ func toAny(kids ...*gxscene.Instance) []any {
 	return out
 }
 
-func col(w, gap string, kids ...*gxscene.Instance) *gxscene.Instance {
+func col(w, gap string, kids ...*scene.Instance) *scene.Instance {
 	a := toAny(kids...)
-	return widgets.Col(gxscene.Props{"width": w, "gap": gap, "children": func() any { return a }})
+	return widgets.Col(scene.Props{"width": w, "gap": gap, "children": func() any { return a }})
 }
-func row(gap string, kids ...*gxscene.Instance) *gxscene.Instance {
+func row(gap string, kids ...*scene.Instance) *scene.Instance {
 	a := toAny(kids...)
-	return widgets.Row(gxscene.Props{"gap": gap, "children": func() any { return a }})
+	return widgets.Row(scene.Props{"gap": gap, "children": func() any { return a }})
 }
 
 // group 是一个"设置分组"卡片：标题 + 内容，模拟 macOS Settings 的分组卡片。
-func group(title string, w string, kids ...*gxscene.Instance) *gxscene.Instance {
+func group(title string, w string, kids ...*scene.Instance) *scene.Instance {
 	a := toAny(kids...)
-	return widgets.Col(gxscene.Props{
+	return widgets.Col(scene.Props{
 		"width": w, "gap": "12", "padding": "20",
 		"bg": widgets.UseToken("panel")(), "border-radius": widgets.RadiusPanel,
 		"border": widgets.UseToken("hairline")(), "border-width": "1",
@@ -54,38 +54,38 @@ func group(title string, w string, kids ...*gxscene.Instance) *gxscene.Instance 
 	})
 }
 
-func label(s string, size string, tone string) *gxscene.Instance {
-	return widgets.Text(gxscene.Props{
+func label(s string, size string, tone string) *scene.Instance {
+	return widgets.Text(scene.Props{
 		"value": func() any { return s }, "size": size, "tone": tone,
 	})
 }
 
-func sectionTitle(s string) *gxscene.Instance {
+func sectionTitle(s string) *scene.Instance {
 	return sectionTitleIcon(s, "")
 }
 
 // sectionTitleIcon 分区标题：可选前置矢量图标，复用预制图标系统。
-func sectionTitleIcon(s, iconName string) *gxscene.Instance {
-	txt := widgets.Text(gxscene.Props{
+func sectionTitleIcon(s, iconName string) *scene.Instance {
+	txt := widgets.Text(scene.Props{
 		"value": func() any { return s }, "size": widgets.FontHeadline,
 		"weight": "bold", "tone": "text",
 	})
 	if iconName == "" {
 		return txt
 	}
-	return widgets.Row(gxscene.Props{"gap": "8", "align": "center", "children": func() any {
+	return widgets.Row(scene.Props{"gap": "8", "align": "center", "children": func() any {
 		return toAny(
-			widgets.Icon(gxscene.Props{"name": iconName, "size": 17, "tone": "primary"}),
+			widgets.Icon(scene.Props{"name": iconName, "size": 17, "tone": "primary"}),
 			txt,
 		)
 	}})
 }
 
-func noop() gxscene.Handler { return gxscene.Handler(func(gxscene.EventContext) {}) }
+func noop() scene.Handler { return scene.Handler(func(scene.EventContext) {}) }
 
 // iconGallery 展示预制矢量图标系统：一批具名图标按网格排布，验证 SVG 在
 // host 层解析为 canvas 矢量指令、跨后端一致。
-func iconGallery(w string) *gxscene.Instance {
+func iconGallery(w string) *scene.Instance {
 	names := []string{
 		"house", "search", "bell", "gear", "mail", "lock", "calendar", "clock",
 		"folder", "doc", "heart", "star", "chart", "cart", "cloud", "sun",
@@ -93,35 +93,35 @@ func iconGallery(w string) *gxscene.Instance {
 	}
 	// 每行 8 个图标，图标 22px + 名称标签，间距 8。
 	const perRow = 8
-	rows := make([]*gxscene.Instance, 0, 3)
+	rows := make([]*scene.Instance, 0, 3)
 	for start := 0; start < len(names); start += perRow {
 		end := start + perRow
 		if end > len(names) {
 			end = len(names)
 		}
-		cells := make([]*gxscene.Instance, 0, perRow)
+		cells := make([]*scene.Instance, 0, perRow)
 		for _, n := range names[start:end] {
-			cells = append(cells, widgets.Col(gxscene.Props{
+			cells = append(cells, widgets.Col(scene.Props{
 				"width": "80", "gap": "4", "align": "center",
 				"children": func() any {
 					return toAny(
-						widgets.Icon(gxscene.Props{"name": n, "size": 22, "tone": "primary"}),
-						widgets.Text(gxscene.Props{
+						widgets.Icon(scene.Props{"name": n, "size": 22, "tone": "primary"}),
+						widgets.Text(scene.Props{
 							"value": func() any { return n }, "size": widgets.FontFootnote, "tone": "muted",
 						}),
 					)
 				},
 			}))
 		}
-		rows = append(rows, widgets.Row(gxscene.Props{"gap": "10", "children": func() any { return toAny(cells...) }}))
+		rows = append(rows, widgets.Row(scene.Props{"gap": "10", "children": func() any { return toAny(cells...) }}))
 	}
 	return group("图标系统 Icon Set", w,
 		sectionTitleIcon("预制矢量图标 · SVG → canvas", "star"),
-		widgets.Col(gxscene.Props{"gap": "14", "children": func() any { return toAny(rows...) }}),
+		widgets.Col(scene.Props{"gap": "14", "children": func() any { return toAny(rows...) }}),
 	)
 }
 
-func buildTree() *gxscene.Instance {
+func buildTree() *scene.Instance {
 	return showcase.Build(W, H)
 }
 
@@ -152,8 +152,8 @@ func main() {
 	}
 
 	// V2 接入层装配：gx.use(Backend) → Use(接口值) + 逐窗 Render；后端按
-	// gxapp.Backend 接口形状注入，核心零依赖具体后端。
-	handle := gxapp.Use(rb.NewBackend())
+	// app.Backend 接口形状注入，核心零依赖具体后端。
+	handle := app.Use(rb.NewBackend())
 
 	// GX_DPR 用于截图/调试：按 dpr 放大窗口尺寸（V2 后端按窗口尺寸驱动布局，
 	// 与旧 glwindow 的「逻辑尺寸不变、物理放大」语义不同——截图对比时注意）。
@@ -164,7 +164,7 @@ func main() {
 		}
 	}
 	app, err := handle.Render(func() any { return buildTree() },
-		gxapp.WindowConfig{Title: "Widget Showcase", Width: winW, Height: winH})
+		app.WindowConfig{Title: "Widget Showcase", Width: winW, Height: winH})
 	if err != nil {
 		panic(err)
 	}

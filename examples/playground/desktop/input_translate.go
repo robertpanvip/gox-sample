@@ -20,8 +20,8 @@ import (
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
 	"github.com/robertpanvip/gox-playground/ui"
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	app "github.com/robertpanvip/gox-core/runtime/app"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 
 	"math"
 )
@@ -31,7 +31,7 @@ import (
 // 命中框缓存有独立 mu（DebugAllBoxes 走 cgo，与 Run 泵串行即可）。
 type inputBridge struct {
 	win   *rb.Window
-	app   *gxapp.App
+	app   *app.App
 	mu    sync.Mutex
 	boxes []map[string]any // 最近一次拉取的命中框快照（editorHit 用）
 	// 多击计数（双击选词/三击选行）：400ms 内同点位连续按下。
@@ -262,10 +262,10 @@ func (b *inputBridge) onClick(ev rb.InputEvent) {
 	}
 	root := b.app.Instance().Root()
 	if n := findNodeIn(root, ev.NodeID); n != nil {
-		n.DispatchBubble("onClick", gxscene.EventContext{
+		n.DispatchBubble("onClick", scene.EventContext{
 			Raw: "rust-pointer",
-			Synthetic: &gxscene.SyntheticEvent{
-				Type:          gxscene.EvClick,
+			Synthetic: &scene.SyntheticEvent{
+				Type:          scene.EvClick,
 				NativeName:    "onClick",
 				Target:        n,
 				CurrentTarget: n,
@@ -277,7 +277,7 @@ func (b *inputBridge) onClick(ev rb.InputEvent) {
 }
 
 // findNodeIn 在场景树按 NodeID 找节点（Rust 端 click 事件定位用）。
-func findNodeIn(n *gxscene.Node, id string) *gxscene.Node {
+func findNodeIn(n *scene.Node, id string) *scene.Node {
 	if n == nil {
 		return nil
 	}

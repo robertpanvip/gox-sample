@@ -11,11 +11,11 @@
 // transform 直接落在卡片叶节点自身（与 RN Animated.View 一致）。
 package main
 
-import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+import scene "github.com/robertpanvip/gox-core/runtime/scene"
 
 // SquashCard 卡片：单节点 + 不对称横向渐变，非等比 transform 作用于自身。
-pub func SquashCard(props gxscene.Props) *gxscene.Instance {
-    tf := gxscene.get[string](props, "transform")
+pub func SquashCard(props scene.Props) *scene.Instance {
+    tf := scene.get[string](props, "transform")
     t := tf()
     return <div width="180" height="90"
         bg="linear-gradient(90deg, #f43f5e 0%, #7c3aed 100%)"
@@ -24,7 +24,7 @@ pub func SquashCard(props gxscene.Props) *gxscene.Instance {
 }
 
 // Build_transform_scale_xy_view 四行对照，验证 scaleX/scaleY 真实绘制生效。
-pub func Build_transform_scale_xy_view(handler gxscene.Handler) *gxscene.Instance {
+pub func Build_transform_scale_xy_view(handler scene.Handler) *scene.Instance {
     return <div flex="1" bg="#0f172a" align-items="flex-start" padding-left="40" padding-top="24">
         <span font-size="14" color="#e2e8f0" margin-bottom="8">静止基准（无 transform）</span>
         <SquashCard transform="scaleX(1) scaleY(1)" handler={handler}/>

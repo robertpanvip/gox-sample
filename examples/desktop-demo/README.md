@@ -5,7 +5,7 @@
 **真实键盘输入**串成一个有审美的深色数据看板。
 
 > **后端已收敛（2026-11）**：本 demo 的生产窗口与 Offscreen 自动化测试统一走
-> **Rust/wgpu 单轨**（`gxapp.Use(rb.NewBackend())`，无硬件 GPU 时由 Mesa llvmpipe
+> **Rust/wgpu 单轨**（`app.Use(rb.NewBackend())`，无硬件 GPU 时由 Mesa llvmpipe
 > 软件模拟）。早期版本用 GLFW + Skia + Yoga，那段实现与文档（含下文的布局/样式/
 > 线程模型小节）属**历史架构记录**，代码已切换到 `main.go` 中的 V2 装配；
 > 控件库已在 gox-core `widgets`，不再是 skia 后端子包。读历史小节时请以此为准。
@@ -56,7 +56,7 @@ import widgets "github.com/robertpanvip/gox-core/widgets"
 | `widgets.divider` | `width` | 分隔线 |
 | `widgets.row` / `widgets.col` | `gap` `align` `justify` `width` `children` | Flex 容器 |
 
-组件库**只依赖 host 的 `gxscene`/`signal`**，不依赖任何绘制后端代码——它产出的是
+组件库**只依赖 host 的 `scene`/`signal`**，不依赖任何绘制后端代码——它产出的是
 「带样式属性的场景树」，任何理解这些 additive 属性的后端都能画。因此控件库放在
 gox-core、后端可独立替换：`runtime/`、`pkg/`、`cmd/` 一行未改。
 
@@ -95,9 +95,9 @@ GUI 适配层只需在命中/键盘回调里调 `widgets.Focus / InputChar / Inp
 | 层 | 组件 | 职责 |
 |---|---|---|
 | 业务 | `app.gx` | GX 源码：signal、`Signal.computed` 派生、JSX + 预制控件、`onInput`/`onClick` handler、goroutine 实时流 |
-| 编译 | `gox build` | 把 `app.gx` 编译为 `main.go`（signal.New / gxscene.Render / gxapp.Use / widgets.* 调用） |
+| 编译 | `gox build` | 把 `app.gx` 编译为 `main.go`（signal.New / scene.Render / app.Use / widgets.* 调用） |
 | 响应式 host | `runtime/app` + `runtime/scene` + `runtime/signal` | signal 写入 → 精确更新场景树 → 自动触发窗口重绘（**零改动**） |
-| 渲染后端 | `gox-backend/rust`（`gxapp.Use(rb.NewBackend())`） | 场景树 → GRX 协议 → Taffy 布局 + wgpu/WGSL 绘制 + glyphon 文本；无硬件 GPU 时 llvmpipe 软件模拟 |
+| 渲染后端 | `gox-backend/rust`（`app.Use(rb.NewBackend())`） | 场景树 → GRX 协议 → Taffy 布局 + wgpu/WGSL 绘制 + glyphon 文本；无硬件 GPU 时 llvmpipe 软件模拟 |
 | 预制控件库 | `gox-core/widgets` | 后端无关的卡片/徽章/进度条/输入框/按钮等，产出带样式属性的场景树 |
 | 自动化测试 | `*_probe_test.go` | probe 离屏断言：首屏文本/布局、交互因果、确定性 Golden（GPU 单轨） |
 
@@ -135,8 +135,8 @@ JSX 属性原样进入 `Node.Props`，后端解释语义。下表属性语义三
 文本节点 Props 通常为空，`color`/`font-size`/`weight` 写在父元素上由后端沿祖先链继承，
 且布局 measure 用同样的字号，保证布局尺寸与实际绘制一致。
 
-**关键解耦结论**：业务只依赖 host 的 `gxapp` / `gxscene` / `signal` 与后端无关的
-`gox-core/widgets`；生产后端经 `gxapp.Use(rb.NewBackend())` 注入。host 的 `runtime/`、
+**关键解耦结论**：业务只依赖 host 的 `app` / `scene` / `signal` 与后端无关的
+`gox-core/widgets`；生产后端经 `app.Use(rb.NewBackend())` 注入。host 的 `runtime/`、
 `pkg/`、`cmd/` **一行都没改**——这正是"后端可剥离、依赖单向"结论的实证。
 
 ## 从 GX 重新生成 main.go
@@ -171,7 +171,7 @@ signal effect 会在**写入方 goroutine**里触发场景树更新，后端把�
 ## 文件清单
 
 - `app.gx` — GX 源码（应用逻辑，使用预制控件）
-- `main.go` — 应用装配与 `gox build` 生成的场景树；`gxapp.Use(rb.NewBackend())` 切到 Rust/wgpu；含 `-offscreen` 分支
+- `main.go` — 应用装配与 `gox build` 生成的场景树；`app.Use(rb.NewBackend())` 切到 Rust/wgpu；含 `-offscreen` 分支
 - `offscreen_probe_test.go` / `interaction_probe_test.go` — probe 自动化测试：GPU 离屏首屏断言、交互因果、确定性 Golden
 - `go.mod` / `go.sum` — 独立 module 依赖
 - `preview.png` — 运行效果截图（含聚焦输入框与实时输入态）

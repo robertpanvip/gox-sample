@@ -27,7 +27,7 @@ loop.Then(
 # 桌面/Rust 宿主驱动（linux，本地 httptest 服务，成功路径）
 go run .
 
-# Web/WASM 驱动（node 宿主，reject 路径演示；浏览器需 gxweb.Window 提供 RAF 投递）
+# Web/WASM 驱动（node 宿主，reject 路径演示；浏览器需 web.Window 提供 RAF 投递）
 GOOS=js GOARCH=wasm go build -o /tmp/fetch-demo.wasm .
 node ../../scripts/runwasm_test.js /tmp/fetch-demo.wasm
 ```

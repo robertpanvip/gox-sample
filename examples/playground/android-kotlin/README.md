@@ -9,7 +9,7 @@ Kotlin 宿主（GxHostActivity + GxSurfaceView）
    │  正向 JNI：Java_com_gox_gxhost_GxNative_*（Kotlin → Go）
    │  反向 upcall：AttachCurrentThread → GxNative.requestFrame/copyToClipboard（Go → Kotlin）
    ▼
-Go 能力层 gox-backend/android（gxapp.Backend + Window 状态机 / PaintClock / 触摸语义）
+Go 能力层 gox-backend/android（app.Backend + Window 状态机 / PaintClock / 触摸语义）
    │  gx_android_* C ABI（七个符号，不变）
    ▼
 Rust 内核 gox-backend/rust（wgpu + glyphon，直通 ANativeWindow）
@@ -92,7 +92,7 @@ cp $NDK/.../libc++_shared.so app/src/main/jniLibs/arm64-v8a/
 | `gox/examples/playground/android/textinput.go` | **新增**：TextInputSink → 编辑器业务映射 |
 | `gox/examples/playground/go.mod` | 移除 `golang.org/x/mobile` |
 
-**未改动（冻结契约）**：`gx_android_*` 七个 C ABI 符号、`rust/rust/src/android_abi.rs`、Rust 内核（wgpu/glyphon）、`gxapp.Backend/Window` 公开 API、桌面端与 Web 端全部代码。
+**未改动（冻结契约）**：`gx_android_*` 七个 C ABI 符号、`rust/rust/src/android_abi.rs`、Rust 内核（wgpu/glyphon）、`app.Backend/Window` 公开 API、桌面端与 Web 端全部代码。
 
 ## E2E
 

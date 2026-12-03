@@ -17,7 +17,7 @@ import (
 //	gox-probe apps run -app dashboard \
 //	    -backend gpu -script flow.json [-out result.json]
 //
-// apps run 走 AppDriver.LoadApp（gxapp.OpenWith + app.Render(build) 完整生命周期），
+// apps run 走 AppDriver.LoadApp（app.OpenWith + app.Render(build) 完整生命周期），
 // 加载的是真实 GX 应用而非声明式假树；只有实现了 AppDriver 的后端（当前 gpu）可运行，
 // 否则明确报错，不静默降级为声明式 Scene。
 func cmdApps(args []string) error {

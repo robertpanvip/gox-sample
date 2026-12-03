@@ -19,12 +19,12 @@ import (
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
 	"github.com/robertpanvip/gox-idea/ui"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
-// gxAppIface 是 bridge 依赖的应用窄接口（*gxapp.App 满足）。
+// gxAppIface 是 bridge 依赖的应用窄接口（*app.App 满足）。
 type gxAppIface interface {
-	Instance() *gxscene.Instance
+	Instance() *scene.Instance
 	// FlushInteractive 在离散交互事件处理末尾同步提交已预约的帧，
 	// 消除「点下去慢一拍」（signal 重绘走 FrameClock 排队、active 走 winit
 	// request_redraw，两者错开一帧）。无变化时内部 no-op。
@@ -209,10 +209,10 @@ func (b *ideBridge) onClick(ev rb.InputEvent) {
 	if node == nil {
 		return
 	}
-	node.DispatchBubble("onClick", gxscene.EventContext{
+	node.DispatchBubble("onClick", scene.EventContext{
 		Raw: "rb-" + ev.Kind,
-		Synthetic: &gxscene.SyntheticEvent{
-			Type:          gxscene.EvClick,
+		Synthetic: &scene.SyntheticEvent{
+			Type:          scene.EvClick,
 			NativeName:    "onClick",
 			Target:        node,
 			CurrentTarget: node,
@@ -281,7 +281,7 @@ func (b *ideBridge) editorHit(px, py float32) (int, int, bool) {
 }
 
 // findNode 在当前帧场景树里按 NodeID 找节点（与 rustbackend demo 同款）。
-func (b *ideBridge) findNode(id string) *gxscene.Node {
+func (b *ideBridge) findNode(id string) *scene.Node {
 	if id == "" || b.app == nil {
 		return nil
 	}
@@ -292,7 +292,7 @@ func (b *ideBridge) findNode(id string) *gxscene.Node {
 	return findNodeIn(inst.Root(), id)
 }
 
-func findNodeIn(n *gxscene.Node, id string) *gxscene.Node {
+func findNodeIn(n *scene.Node, id string) *scene.Node {
 	if n == nil {
 		return nil
 	}

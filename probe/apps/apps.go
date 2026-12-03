@@ -1,14 +1,14 @@
 // Package apps 是 gox-sample 的真实应用注册表。
 //
 // 阶段 3 目标：让 AI 通过 gox-probe 运行「真实应用」而非声明式假树。
-// 这里的每个 AppBlueprint.Build 都返回 *gxscene.Instance，由后端走
-// gxapp.OpenWith + app.Render(build) 完整生命周期装载（signal/effect/首帧
+// 这里的每个 AppBlueprint.Build 都返回 *scene.Instance，由后端走
+// app.OpenWith + app.Render(build) 完整生命周期装载（signal/effect/首帧
 // 绘制都走正常链路）。
 //
 // 注册来源：
 //   - playground：来自 github.com/robertpanvip/gox-playground/ui，是用 GX
 //     自举的真实编辑器应用（227 节点、多 signal、data-action 工具栏）。
-//   - dashboard / filemanager：用 gxscene.Template + signal 构建的复杂交互
+//   - dashboard / filemanager：用 scene.Template + signal 构建的复杂交互
 //     场景，点击经真实 OpEvent handler 触发 signal，走完整响应式重渲染。
 package apps
 
@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"strconv"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	Signal "github.com/robertpanvip/gox-core/runtime/signal"
 	"github.com/robertpanvip/gox-core/runtime/probe"
 	playground "github.com/robertpanvip/gox-playground/ui"
@@ -67,55 +67,55 @@ var (
 
 var dashTabs = []string{"概览", "性能", "告警"}
 
-func buildDashboard() *gxscene.Instance {
+func buildDashboard() *scene.Instance {
 	// slot 顺序严格按 getter 列表：0..2 标签 handler，3 活跃标签文本，
 	// 4 指标卡子树，5 收藏 handler，6 收藏文本。
-	return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{
-		{Code: gxscene.OpElem, Arg: "div"},
-		{Code: gxscene.OpAttr, Key: "data-testid", Arg: "dashboard-root"},
-		{Code: gxscene.OpAttr, Key: "flex-direction", Arg: "column"},
-		{Code: gxscene.OpAttr, Key: "height", Arg: "640"},
-		{Code: gxscene.OpElem, Arg: "span"},
-		{Code: gxscene.OpAttr, Key: "data-testid", Arg: "dash-title"},
-		{Code: gxscene.OpChildText, Arg: "交互看板"},
-		{Code: gxscene.OpClose},
-		{Code: gxscene.OpElem, Arg: "div"}, // tabs
-		{Code: gxscene.OpAttr, Key: "data-testid", Arg: "dash-tabs"},
-		{Code: gxscene.OpAttr, Key: "flex-direction", Arg: "row"},
-		{Code: gxscene.OpElem, Arg: "span"},
-		{Code: gxscene.OpAttr, Key: "data-action", Arg: "tab-0"},
-		{Code: gxscene.OpEvent, Key: "onClick", Slot: 0},
-		{Code: gxscene.OpChildText, Arg: dashTabs[0]},
-		{Code: gxscene.OpClose},
-		{Code: gxscene.OpElem, Arg: "span"},
-		{Code: gxscene.OpAttr, Key: "data-action", Arg: "tab-1"},
-		{Code: gxscene.OpEvent, Key: "onClick", Slot: 1},
-		{Code: gxscene.OpChildText, Arg: dashTabs[1]},
-		{Code: gxscene.OpClose},
-		{Code: gxscene.OpElem, Arg: "span"},
-		{Code: gxscene.OpAttr, Key: "data-action", Arg: "tab-2"},
-		{Code: gxscene.OpEvent, Key: "onClick", Slot: 2},
-		{Code: gxscene.OpChildText, Arg: dashTabs[2]},
-		{Code: gxscene.OpClose},
-		{Code: gxscene.OpClose},
-		{Code: gxscene.OpElem, Arg: "span"}, // active
-		{Code: gxscene.OpAttr, Key: "data-testid", Arg: "dash-active"},
-		{Code: gxscene.OpDynChild, Slot: 3},
-		{Code: gxscene.OpClose},
-		{Code: gxscene.OpDynChild, Slot: 4}, // metric card
-		{Code: gxscene.OpElem, Arg: "span"}, // like
-		{Code: gxscene.OpAttr, Key: "data-action", Arg: "like"},
-		{Code: gxscene.OpEvent, Key: "onClick", Slot: 5},
-		{Code: gxscene.OpDynChild, Slot: 6},
-		{Code: gxscene.OpClose},
-		{Code: gxscene.OpClose},
+	return scene.Render(scene.Template{Ops: []scene.Op{
+		{Code: scene.OpElem, Arg: "div"},
+		{Code: scene.OpAttr, Key: "data-testid", Arg: "dashboard-root"},
+		{Code: scene.OpAttr, Key: "flex-direction", Arg: "column"},
+		{Code: scene.OpAttr, Key: "height", Arg: "640"},
+		{Code: scene.OpElem, Arg: "span"},
+		{Code: scene.OpAttr, Key: "data-testid", Arg: "dash-title"},
+		{Code: scene.OpChildText, Arg: "交互看板"},
+		{Code: scene.OpClose},
+		{Code: scene.OpElem, Arg: "div"}, // tabs
+		{Code: scene.OpAttr, Key: "data-testid", Arg: "dash-tabs"},
+		{Code: scene.OpAttr, Key: "flex-direction", Arg: "row"},
+		{Code: scene.OpElem, Arg: "span"},
+		{Code: scene.OpAttr, Key: "data-action", Arg: "tab-0"},
+		{Code: scene.OpEvent, Key: "onClick", Slot: 0},
+		{Code: scene.OpChildText, Arg: dashTabs[0]},
+		{Code: scene.OpClose},
+		{Code: scene.OpElem, Arg: "span"},
+		{Code: scene.OpAttr, Key: "data-action", Arg: "tab-1"},
+		{Code: scene.OpEvent, Key: "onClick", Slot: 1},
+		{Code: scene.OpChildText, Arg: dashTabs[1]},
+		{Code: scene.OpClose},
+		{Code: scene.OpElem, Arg: "span"},
+		{Code: scene.OpAttr, Key: "data-action", Arg: "tab-2"},
+		{Code: scene.OpEvent, Key: "onClick", Slot: 2},
+		{Code: scene.OpChildText, Arg: dashTabs[2]},
+		{Code: scene.OpClose},
+		{Code: scene.OpClose},
+		{Code: scene.OpElem, Arg: "span"}, // active
+		{Code: scene.OpAttr, Key: "data-testid", Arg: "dash-active"},
+		{Code: scene.OpDynChild, Slot: 3},
+		{Code: scene.OpClose},
+		{Code: scene.OpDynChild, Slot: 4}, // metric card
+		{Code: scene.OpElem, Arg: "span"}, // like
+		{Code: scene.OpAttr, Key: "data-action", Arg: "like"},
+		{Code: scene.OpEvent, Key: "onClick", Slot: 5},
+		{Code: scene.OpDynChild, Slot: 6},
+		{Code: scene.OpClose},
+		{Code: scene.OpClose},
 	}, N: 7},
-		func() any { return gxscene.Handler(func(gxscene.EventContext) { dashTab(0) }) },
-		func() any { return gxscene.Handler(func(gxscene.EventContext) { dashTab(1) }) },
-		func() any { return gxscene.Handler(func(gxscene.EventContext) { dashTab(2) }) },
+		func() any { return scene.Handler(func(scene.EventContext) { dashTab(0) }) },
+		func() any { return scene.Handler(func(scene.EventContext) { dashTab(1) }) },
+		func() any { return scene.Handler(func(scene.EventContext) { dashTab(2) }) },
 		func() any { return "当前：" + dashTabs[dashTab()] },
 		func() any { return metricCard("QPS", fmt.Sprintf("%d", 1200+dashTab()*37)) },
-		func() any { return gxscene.Handler(func(gxscene.EventContext) { dashLike(!dashLike()) }) },
+		func() any { return scene.Handler(func(scene.EventContext) { dashLike(!dashLike()) }) },
 		func() any {
 			if dashLike() {
 				return "★ 已收藏"
@@ -125,20 +125,20 @@ func buildDashboard() *gxscene.Instance {
 	)
 }
 
-func metricCard(label, value string) *gxscene.Instance {
-	return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{
-		{Code: gxscene.OpElem, Arg: "div"},
-		{Code: gxscene.OpAttr, Key: "data-testid", Arg: "metric-card"},
-		{Code: gxscene.OpAttr, Key: "class", Arg: "gx-metric-card"},
-		{Code: gxscene.OpElem, Arg: "span"},
-		{Code: gxscene.OpAttr, Key: "data-testid", Arg: "metric-label"},
-		{Code: gxscene.OpChildText, Arg: label},
-		{Code: gxscene.OpClose},
-		{Code: gxscene.OpElem, Arg: "span"},
-		{Code: gxscene.OpAttr, Key: "data-testid", Arg: "metric-value"},
-		{Code: gxscene.OpChildText, Arg: value},
-		{Code: gxscene.OpClose},
-		{Code: gxscene.OpClose},
+func metricCard(label, value string) *scene.Instance {
+	return scene.Render(scene.Template{Ops: []scene.Op{
+		{Code: scene.OpElem, Arg: "div"},
+		{Code: scene.OpAttr, Key: "data-testid", Arg: "metric-card"},
+		{Code: scene.OpAttr, Key: "class", Arg: "gx-metric-card"},
+		{Code: scene.OpElem, Arg: "span"},
+		{Code: scene.OpAttr, Key: "data-testid", Arg: "metric-label"},
+		{Code: scene.OpChildText, Arg: label},
+		{Code: scene.OpClose},
+		{Code: scene.OpElem, Arg: "span"},
+		{Code: scene.OpAttr, Key: "data-testid", Arg: "metric-value"},
+		{Code: scene.OpChildText, Arg: value},
+		{Code: scene.OpClose},
+		{Code: scene.OpClose},
 	}, N: 0})
 }
 
@@ -150,49 +150,49 @@ var (
 	fmFiles    = []string{"README.md", "main.gx", "app.go", "notes.txt", "build.sh", "config.json", "LICENSE"}
 )
 
-func buildFileManager() *gxscene.Instance {
-	ops := []gxscene.Op{
-		{Code: gxscene.OpElem, Arg: "div"},
-		{Code: gxscene.OpAttr, Key: "data-testid", Arg: "fm-root"},
-		{Code: gxscene.OpAttr, Key: "flex-direction", Arg: "column"},
-		{Code: gxscene.OpAttr, Key: "height", Arg: "640"},
-		{Code: gxscene.OpElem, Arg: "span"},
-		{Code: gxscene.OpAttr, Key: "data-testid", Arg: "fm-title"},
-		{Code: gxscene.OpChildText, Arg: "文件管理器"},
-		{Code: gxscene.OpClose},
+func buildFileManager() *scene.Instance {
+	ops := []scene.Op{
+		{Code: scene.OpElem, Arg: "div"},
+		{Code: scene.OpAttr, Key: "data-testid", Arg: "fm-root"},
+		{Code: scene.OpAttr, Key: "flex-direction", Arg: "column"},
+		{Code: scene.OpAttr, Key: "height", Arg: "640"},
+		{Code: scene.OpElem, Arg: "span"},
+		{Code: scene.OpAttr, Key: "data-testid", Arg: "fm-title"},
+		{Code: scene.OpChildText, Arg: "文件管理器"},
+		{Code: scene.OpClose},
 	}
 	// 每个文件行绑定一个 onClick handler（slot = 文件索引），点击真正选中。
 	for i, name := range fmFiles {
 		ops = append(ops,
-			gxscene.Op{Code: gxscene.OpElem, Arg: "div"},
-			gxscene.Op{Code: gxscene.OpAttr, Key: "class", Arg: "gx-file-row"},
-			gxscene.Op{Code: gxscene.OpAttr, Key: "data-index", Arg: strconv.Itoa(i)},
-			gxscene.Op{Code: gxscene.OpAttr, Key: "data-action", Arg: "select"},
-			gxscene.Op{Code: gxscene.OpEvent, Key: "onClick", Slot: i},
-			gxscene.Op{Code: gxscene.OpChildText, Arg: name},
-			gxscene.Op{Code: gxscene.OpClose},
+			scene.Op{Code: scene.OpElem, Arg: "div"},
+			scene.Op{Code: scene.OpAttr, Key: "class", Arg: "gx-file-row"},
+			scene.Op{Code: scene.OpAttr, Key: "data-index", Arg: strconv.Itoa(i)},
+			scene.Op{Code: scene.OpAttr, Key: "data-action", Arg: "select"},
+			scene.Op{Code: scene.OpEvent, Key: "onClick", Slot: i},
+			scene.Op{Code: scene.OpChildText, Arg: name},
+			scene.Op{Code: scene.OpClose},
 		)
 	}
 	starSlot := len(fmFiles)
 	ops = append(ops,
-		gxscene.Op{Code: gxscene.OpElem, Arg: "span"},
-		gxscene.Op{Code: gxscene.OpAttr, Key: "data-testid", Arg: "fm-selected"},
-		gxscene.Op{Code: gxscene.OpDynChild, Slot: starSlot},
-		gxscene.Op{Code: gxscene.OpClose},
-		gxscene.Op{Code: gxscene.OpElem, Arg: "span"},
-		gxscene.Op{Code: gxscene.OpAttr, Key: "data-action", Arg: "star"},
-		gxscene.Op{Code: gxscene.OpEvent, Key: "onClick", Slot: starSlot + 1},
-		gxscene.Op{Code: gxscene.OpAttr, Key: "data-testid", Arg: "fm-star-label"},
-		gxscene.Op{Code: gxscene.OpDynChild, Slot: starSlot + 2},
-		gxscene.Op{Code: gxscene.OpClose},
-		gxscene.Op{Code: gxscene.OpClose},
+		scene.Op{Code: scene.OpElem, Arg: "span"},
+		scene.Op{Code: scene.OpAttr, Key: "data-testid", Arg: "fm-selected"},
+		scene.Op{Code: scene.OpDynChild, Slot: starSlot},
+		scene.Op{Code: scene.OpClose},
+		scene.Op{Code: scene.OpElem, Arg: "span"},
+		scene.Op{Code: scene.OpAttr, Key: "data-action", Arg: "star"},
+		scene.Op{Code: scene.OpEvent, Key: "onClick", Slot: starSlot + 1},
+		scene.Op{Code: scene.OpAttr, Key: "data-testid", Arg: "fm-star-label"},
+		scene.Op{Code: scene.OpDynChild, Slot: starSlot + 2},
+		scene.Op{Code: scene.OpClose},
+		scene.Op{Code: scene.OpClose},
 	)
 
 	getters := make([]func() any, 0, len(fmFiles)+3)
 	for i := range fmFiles {
 		idx := i
 		getters = append(getters, func() any {
-			return gxscene.Handler(func(gxscene.EventContext) { fmSelected(idx) })
+			return scene.Handler(func(scene.EventContext) { fmSelected(idx) })
 		})
 	}
 	getters = append(getters,
@@ -203,7 +203,7 @@ func buildFileManager() *gxscene.Instance {
 			}
 			return sel
 		},
-		func() any { return gxscene.Handler(func(gxscene.EventContext) { fmStarred(!fmStarred()) }) },
+		func() any { return scene.Handler(func(scene.EventContext) { fmStarred(!fmStarred()) }) },
 		func() any {
 			if fmStarred() {
 				return "★ 已收藏"
@@ -211,5 +211,5 @@ func buildFileManager() *gxscene.Instance {
 			return "☆ 未收藏"
 		},
 	)
-	return gxscene.Render(gxscene.Template{Ops: ops, N: len(getters)}, getters...)
+	return scene.Render(scene.Template{Ops: ops, N: len(getters)}, getters...)
 }

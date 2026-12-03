@@ -12,7 +12,7 @@ package main
 // 全量单轨到 GPU 离屏（llvmpipe 软件模拟）：GPU driver 已从渲染管线导出
 // 全节点 rect / Trace text 计数 / Resources，与 CPU 观测面同口径，不再维护
 // Skia 光栅。所有测试复用真实 ui.Playground() build + initUIForOffscreen，
-// 走 gxapp.OpenWith → app.Render 完整生命周期，与桌面运行时同源。
+// 走 app.OpenWith → app.Render 完整生命周期，与桌面运行时同源。
 
 import (
 	"path/filepath"

@@ -8,7 +8,7 @@ func bump() {
         qty = qty + 1
     })
 }
-func view() *gxscene.Instance {
+func view() *scene.Instance {
     return <div style={{ flexDirection: "column", gap: 6 }}>
         <span>Total: {total}</span>
         <button onClick={bump}>加价加量</button>

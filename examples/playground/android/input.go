@@ -9,7 +9,7 @@ package main
 import (
 	rbandroid "github.com/gox-projects/gox-backend/rust/android"
 	"github.com/robertpanvip/gox-playground/ui"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
 var _ rbandroid.TouchSink = (*playgroundTouch)(nil)
@@ -39,10 +39,10 @@ func (p *playgroundTouch) OnTap(w *rbandroid.Window, px, py float32) {
 	if bestIdx >= 0 {
 		node := hits[bestIdx].Node
 		ui.EditorFocus()
-		node.DispatchBubble("onClick", gxscene.EventContext{
+		node.DispatchBubble("onClick", scene.EventContext{
 			Raw: "android-touch",
-			Synthetic: &gxscene.SyntheticEvent{
-				Type:          gxscene.EvClick,
+			Synthetic: &scene.SyntheticEvent{
+				Type:          scene.EvClick,
 				NativeName:    "onClick",
 				Target:        node,
 				CurrentTarget: node,

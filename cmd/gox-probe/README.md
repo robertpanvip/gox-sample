@@ -3,7 +3,7 @@
 让 AI 能**观察**（P0）、**测试**（P1）并在**无显示器环境运行**（Offscreen）真实 GX 应用。要区分两层能力：
 
 - **协议/声明式场景探针**：`Driver` 协议三端通用——Skia（CPU 光栅）、Rust（结构镜像）、Web（DOM 镜像），`gox-probe snapshot/run -backend skia|rust|web` 均可用。
-- **生产与真实 app 自动化回归**：统一走 **Rust/wgpu 单轨**（无硬件 GPU 时用 Mesa llvmpipe 软件模拟，同一套 WGSL 管线软件执行）。生产桌面 app 本就只用 `gxapp.Use(rb.NewBackend())`，自动化回归复用同一路径，只维护一套渲染后端。
+- **生产与真实 app 自动化回归**：统一走 **Rust/wgpu 单轨**（无硬件 GPU 时用 Mesa llvmpipe 软件模拟，同一套 WGSL 管线软件执行）。生产桌面 app 本就只用 `app.Use(rb.NewBackend())`，自动化回归复用同一路径，只维护一套渲染后端。
 
 设计原则：**先做观察/测试/离屏运行的硬能力，不做 AI 视觉评判**。视觉评判必须建立在结构化 Snapshot 之上，是更上层的事；本工具只产出可 JSON 序列化的观测/断言/diff/Trace 结果。
 
@@ -64,7 +64,7 @@ go run ./cmd/gox-probe golden -base base.png -cur cur.png -tol 0
 
 ## 真实应用 Offscreen 运行（核心）
 
-真实 app **自带** `-offscreen` 模式，复用自己的 build 函数，走完整 `gxapp.OpenWith → app.Render` 生命周期（组件副作用、signal/effect、响应式接线全部发生），不是另写的测试组件：
+真实 app **自带** `-offscreen` 模式，复用自己的 build 函数，走完整 `app.OpenWith → app.Render` 生命周期（组件副作用、signal/effect、响应式接线全部发生），不是另写的测试组件：
 
 ```sh
 # desktop-demo（PULSE 看板）：GPU 单轨（llvmpipe 软件模拟）
@@ -144,7 +144,7 @@ go run ./cmd/gox-idea -offscreen -out ./_offscreen
 > 真实渲染状态，跨会话不一致必须先查根因，绝不能一键忽略了事。
 
 > **状态栏/面包屑行数陈旧（已修复）**：`TestScenarioCodeScroll` 步骤2 期望状态栏从
-> `11 lines` 变成 `124 lines`，实测不变。根因：`widgets.Text` 的 `value` 经 `gxscene.Get`
+> `11 lines` 变成 `124 lines`，实测不变。根因：`widgets.Text` 的 `value` 经 `scene.Get`
 > 读取，而 `Prop` 只认 `func() any` 为响应式 getter；`app.go` 里 `EditorStatus()`、
 > `breadcrumbText()`、`terminalLines()` 等传的是**静态 string**（build 时求值一次即固定），
 > 所以设长文档、切换文件后这些文本永远停在初始值。改为 `func() any { return ... }` 包裹后，
@@ -167,7 +167,7 @@ XDG_RUNTIME_DIR=/tmp/runtime-root ./scripts/offscreen-regression.sh
 
 ## gox-term 为何明确排除（不强行移植）
 
-`gox-term` 是 **bubbletea 终端 TUI**（`tea.NewProgram(...).Run()`）：渲染到 TTY 字符终端，**不产生任何 `gxscene.Node` 场景树**，不经过 GX 的 Layout 与 Backend 绘制。
+`gox-term` 是 **bubbletea 终端 TUI**（`tea.NewProgram(...).Run()`）：渲染到 TTY 字符终端，**不产生任何 `scene.Node` 场景树**，不经过 GX 的 Layout 与 Backend 绘制。
 
 本工具的核心约束是"必须走真实 GX 布局和绘制、不能另写模拟后端"。对 gox-term 这条**物理上不成立**——它没有 GX 绘制链路可复用。因此：
 
@@ -225,7 +225,7 @@ signal、行不重建，若 tone 传的是 `projectRowFg(n)` 的静态求值结�
 - `ui/tree_highlight_test.go::TestProjectTreeHighlightFollowsSelection`：只 build 一次树，
   切换示例后断言两行文字色即时对调。修复前两行颜色纹丝不动（实测复现）。
 - 同类修复：`sampleRow`（示例库行）、`notifText`（通知状态）。
-- **隐藏陷阱**：`gxscene.Prop` 只把 `func() any` 当动态 getter；`func() string` 会被当
+- **隐藏陷阱**：`scene.Prop` 只把 `func() any` 当动态 getter；`func() string` 会被当
   静态值。之前给 `menuTrigger` 加的 tone getter 写成了 `func() string`，其实一直没生效。
   统一改为 `func() any`，`TestMenuTriggerHighlightFollowsOpen` 守护——注入 `func() string`
   即变红。这是"点了菜单但高亮不在那个菜单上"的真正原因。
@@ -242,7 +242,7 @@ signal、行不重建，若 tone 传的是 `projectRowFg(n)` 的静态求值结�
 一类隐蔽 bug：组件 prop 本应传 signal getter，却传了读信号函数的**静态求值结果**（`foo()` 而非 `func() any { return foo() }`），导致信号变化后 UI 永不刷新。
 
 **判定规则**（读 `bindLeaves`/`Prop` 实现得出，非猜测）：
-- `gxscene.Prop` 只把 `func() any` 当动态 getter；其他函数类型（`func() string`/`func() bool`）与静态值都求值一次锁定。
+- `scene.Prop` 只把 `func() any` 当动态 getter；其他函数类型（`func() string`/`func() bool`）与静态值都求值一次锁定。
 - `bindLeaves` 对承载 `*Instance` 的 `OpDynChild` slot（`stableChildComp`）**不建 effect**，只递归进子树。所以外层 `func() any{ return widgets.Text(...) }` 里读的信号不会被追踪——只有 Text 内部 `Prop` 生成的 getter 才追踪。
 - 结论：
   - ✅ **style getter 内读信号**（`func() any{ return Style{Width: foo()} }`）→ 叶子 attr effect 追踪，能更新。
@@ -259,7 +259,7 @@ signal、行不重建，若 tone 传的是 `projectRowFg(n)` 的静态求值结�
 | `playground/ui::previewPane` | 预览标题切换示例后停留旧示例 | `value: Samples()[SampleIndex()]...` → `func() any` | `TestPreviewTitleFollowsSample` |
 | `playground/ui::sampleRow` | 示例列表激活色切换后不跟随 | `tone: sampleRowFg(i)` → `func() any` | `TestSampleRowHighlightFollowsSelection` |
 
-加上此前几轮修复的 `projectRowText`/`sampleRowFg`(gox-idea)/`menuTrigger`/`tabItem`/`statusBar`/`breadcrumb`/`terminal`/`notifText`，这类问题已全量扫过一遍。测试均用真实 gxapp 接线（`BindStructural` + `BindLeafEffects`），4 处全部做了缺陷注入验证（改回静态即变红，非永远绿）。安全项（主题 token、基于静态 label 的 `projectIconTone`、style getter 内的布局/内存尺寸）已逐一判定并记录，未盲改。
+加上此前几轮修复的 `projectRowText`/`sampleRowFg`(gox-idea)/`menuTrigger`/`tabItem`/`statusBar`/`breadcrumb`/`terminal`/`notifText`，这类问题已全量扫过一遍。测试均用真实 app 接线（`BindStructural` + `BindLeafEffects`），4 处全部做了缺陷注入验证（改回静态即变红，非永远绿）。安全项（主题 token、基于静态 label 的 `projectIconTone`、style getter 内的布局/内存尺寸）已逐一判定并记录，未盲改。
 
 ## 虚拟滚动的"滚出空白"缺陷：内容/视口收缩未夹紧
 
@@ -279,7 +279,7 @@ signal、行不重建，若 tone 传的是 `projectRowFg(n)` 的静态求值结�
 ## 全量单轨到 GPU 离屏（llvmpipe 软件模拟）
 
 **决策**：不再维护 Skia CPU 光栅这套"第二渲染后端"。生产桌面 app 本就只用
-Rust/wgpu（`gxapp.Use(rb.NewBackend())`），probe 测试、offscreen CLI、回归脚本也随之
+Rust/wgpu（`app.Use(rb.NewBackend())`），probe 测试、offscreen CLI、回归脚本也随之
 全部切到 GPU 离屏，无硬件 GPU 时由 Mesa llvmpipe（`wgpu` 经 GL 后端）软件模拟——
 **同一套 WGSL 管线，软件执行**。Skia 后端代码保留，但仅用于 `gox-probe snapshot/run`
 的声明式场景探针与 `threeway-parity.sh` 的语义交叉校验，不再参与真实 app 回归。
@@ -315,7 +315,7 @@ w/h，x/y 恒 0），直接切换会让所有位置断言失效。解法是复�
 
 ## 协议与扩展
 
-- 协议定义在 `gox-core/runtime/probe`（纯 Go，只依赖 gxscene）：
+- 协议定义在 `gox-core/runtime/probe`（纯 Go，只依赖 scene）：
   - `Driver` 五方法 + 可选 `AppDriver`（LoadApp/Trace/Resources/Resize/WaitIdle/Reload）；
   - `Snapshot/TreeNode/Action/Assertion/DiffResult/RenderTrace/ResourceStats`；
   - `OffscreenConfig/DeterminismConfig/RenderMode` + 真实 app 注册表 `RegisterApp/Apps`；

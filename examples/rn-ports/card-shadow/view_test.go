@@ -3,10 +3,10 @@ package main
 import (
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
-func propOf(n *gxscene.Node, key string) string {
+func propOf(n *scene.Node, key string) string {
 	if n == nil || n.Props == nil {
 		return ""
 	}
@@ -16,7 +16,7 @@ func propOf(n *gxscene.Node, key string) string {
 	return ""
 }
 
-func collect(n *gxscene.Node, key string, out *[]string) {
+func collect(n *scene.Node, key string, out *[]string) {
 	if n == nil {
 		return
 	}
@@ -30,7 +30,7 @@ func collect(n *gxscene.Node, key string, out *[]string) {
 
 // 界面结构对比：对齐 RN sortTypeCell 的拆分阴影写法。
 func TestCardShadow_Props(t *testing.T) {
-	handler := gxscene.Handler(func(ctx gxscene.EventContext) {})
+	handler := scene.Handler(func(ctx scene.EventContext) {})
 	inst := Build_card_shadow_view(handler)
 
 	checks := map[string]string{

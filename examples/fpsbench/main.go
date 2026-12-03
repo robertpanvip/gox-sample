@@ -16,7 +16,7 @@
 // 环境说明：Xvfb / llvmpipe 无真实 vblank，Fifo 不产生背压（帧率即 CPU 渲染
 // 上限），帧节奏验收需在真实显示器上运行——Fifo 下 present 由 swapchain 对齐
 // 屏幕刷新率。历史教训：FrameClock 的 wake 曾阻塞发送到已无读者的 pump 通道，
-// 第二帧 RAF 续帧即死锁整个 UI 线程；现经 gxapp.IdleWaker 注入 Host 空闲打断，
+// 第二帧 RAF 续帧即死锁整个 UI 线程；现经 app.IdleWaker 注入 Host 空闲打断，
 // wake 保持「只提示、不等待」（见 backend/rust/go/wake_hook_test.go）。
 package main
 
@@ -29,8 +29,8 @@ import (
 	"time"
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	app "github.com/robertpanvip/gox-core/runtime/app"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/runtime/signal"
 )
 
@@ -112,44 +112,44 @@ func main() {
 	vsyncSig := signal.New("Fifo（vsync 对齐屏幕刷新率）")
 
 	// V2 接入层装配：gx.use(Backend) → Use(接口值) + 逐窗 Render。
-	handle := gxapp.Use(rb.NewBackend())
+	handle := app.Use(rb.NewBackend())
 
 	// 紧凑单行规避 GX 编译器跨行缩进边界；signal 读用 () 显式求值。
 	build := func() any {
-		return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{
-			gxscene.Op{Code: gxscene.OpElem, Arg: "div"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "#0b1020", Key: "bg"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "28", Key: "padding"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "column", Key: "flex-direction"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "14", Key: "gap"},
-			gxscene.Op{Code: gxscene.OpElem, Arg: "div"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "#eef3fb", Key: "color"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "24", Key: "font-size"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "bold", Key: "weight"},
-			gxscene.Op{Code: gxscene.OpChildText, Arg: "GX FPS Bench"},
-			gxscene.Op{Code: gxscene.OpClose},
-			gxscene.Op{Code: gxscene.OpElem, Arg: "div"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "#2dd4bf", Key: "color"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "56", Key: "font-size"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "bold", Key: "weight"},
-			gxscene.Op{Code: gxscene.OpDynChild, Slot: 0},
-			gxscene.Op{Code: gxscene.OpClose},
-			gxscene.Op{Code: gxscene.OpElem, Arg: "div"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "#8b9bb4", Key: "color"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "13", Key: "font-size"},
-			gxscene.Op{Code: gxscene.OpDynChild, Slot: 0},
-			gxscene.Op{Code: gxscene.OpClose},
-			gxscene.Op{Code: gxscene.OpElem, Arg: "div"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "#a78bfa", Key: "color"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "16", Key: "font-size"},
-			gxscene.Op{Code: gxscene.OpDynChild, Slot: 0},
-			gxscene.Op{Code: gxscene.OpClose},
-			gxscene.Op{Code: gxscene.OpElem, Arg: "div"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "#546078", Key: "color"},
-			gxscene.Op{Code: gxscene.OpAttr, Arg: "12", Key: "font-size"},
-			gxscene.Op{Code: gxscene.OpChildText, Arg: "按 V 切换 vsync 模式（Fifo → Mailbox → Immediate）；关闭窗口结束并在终端打印会话汇总"},
-			gxscene.Op{Code: gxscene.OpClose},
-			gxscene.Op{Code: gxscene.OpClose},
+		return scene.Render(scene.Template{Ops: []scene.Op{
+			scene.Op{Code: scene.OpElem, Arg: "div"},
+			scene.Op{Code: scene.OpAttr, Arg: "#0b1020", Key: "bg"},
+			scene.Op{Code: scene.OpAttr, Arg: "28", Key: "padding"},
+			scene.Op{Code: scene.OpAttr, Arg: "column", Key: "flex-direction"},
+			scene.Op{Code: scene.OpAttr, Arg: "14", Key: "gap"},
+			scene.Op{Code: scene.OpElem, Arg: "div"},
+			scene.Op{Code: scene.OpAttr, Arg: "#eef3fb", Key: "color"},
+			scene.Op{Code: scene.OpAttr, Arg: "24", Key: "font-size"},
+			scene.Op{Code: scene.OpAttr, Arg: "bold", Key: "weight"},
+			scene.Op{Code: scene.OpChildText, Arg: "GX FPS Bench"},
+			scene.Op{Code: scene.OpClose},
+			scene.Op{Code: scene.OpElem, Arg: "div"},
+			scene.Op{Code: scene.OpAttr, Arg: "#2dd4bf", Key: "color"},
+			scene.Op{Code: scene.OpAttr, Arg: "56", Key: "font-size"},
+			scene.Op{Code: scene.OpAttr, Arg: "bold", Key: "weight"},
+			scene.Op{Code: scene.OpDynChild, Slot: 0},
+			scene.Op{Code: scene.OpClose},
+			scene.Op{Code: scene.OpElem, Arg: "div"},
+			scene.Op{Code: scene.OpAttr, Arg: "#8b9bb4", Key: "color"},
+			scene.Op{Code: scene.OpAttr, Arg: "13", Key: "font-size"},
+			scene.Op{Code: scene.OpDynChild, Slot: 0},
+			scene.Op{Code: scene.OpClose},
+			scene.Op{Code: scene.OpElem, Arg: "div"},
+			scene.Op{Code: scene.OpAttr, Arg: "#a78bfa", Key: "color"},
+			scene.Op{Code: scene.OpAttr, Arg: "16", Key: "font-size"},
+			scene.Op{Code: scene.OpDynChild, Slot: 0},
+			scene.Op{Code: scene.OpClose},
+			scene.Op{Code: scene.OpElem, Arg: "div"},
+			scene.Op{Code: scene.OpAttr, Arg: "#546078", Key: "color"},
+			scene.Op{Code: scene.OpAttr, Arg: "12", Key: "font-size"},
+			scene.Op{Code: scene.OpChildText, Arg: "按 V 切换 vsync 模式（Fifo → Mailbox → Immediate）；关闭窗口结束并在终端打印会话汇总"},
+			scene.Op{Code: scene.OpClose},
+			scene.Op{Code: scene.OpClose},
 		}, N: 3},
 			func() any { return fpsSig() },
 			func() any { return statsSig() },
@@ -157,7 +157,7 @@ func main() {
 		)
 	}
 
-	app, err := handle.Render(build, gxapp.WindowConfig{Title: "GX FPS Bench", Width: 760, Height: 420})
+	app, err := handle.Render(build, app.WindowConfig{Title: "GX FPS Bench", Width: 760, Height: 420})
 	if err != nil {
 		panic(err)
 	}

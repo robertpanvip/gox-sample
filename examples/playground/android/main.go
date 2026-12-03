@@ -9,11 +9,11 @@ package main
 // JNI 正向入口（jni_export.go 的 Java_com_gox_gxhost_GxNative_*）转发进来；
 // 帧唤醒反向走 JNI upcall（jni_upcall.c）→ Kotlin Choreographer。
 //
-// 本文件只负责装配 gxapp 链、持有全局 App/Window、实现 TouchSink/TextInputSink，
+// 本文件只负责装配 app 链、持有全局 App/Window、实现 TouchSink/TextInputSink，
 // 业务代码仍是三端共用的 ui.Playground()。能力与渲染由 gx-backend-android 提供。
 //
 // 装配形态（与桌面一致）：
-//	handle := gxapp.Use(rbandroid.NewBackend())
+//	handle := app.Use(rbandroid.NewBackend())
 //	app, _ := handle.Render(func() any { return ui.Playground() }, cfg)
 //	win := handle.WindowOf(app).(*rbandroid.Window)
 //	app.SetFrameClock(win.FrameClock())
@@ -24,7 +24,7 @@ import (
 	"time"
 
 	rbandroid "github.com/gox-projects/gox-backend/rust/android"
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
+	app "github.com/robertpanvip/gox-core/runtime/app"
 	"github.com/robertpanvip/gox-core/widgets"
 	"github.com/robertpanvip/gox-playground/ui"
 	"github.com/robertpanvip/gox-playground/ui/interp"
@@ -32,8 +32,8 @@ import (
 
 var (
 	gxWin  *rbandroid.Window
-	gxApp  *gxapp.App
-	host   *gxapp.Handle
+	gxApp  *app.App
+	host   *app.Handle
 	setUp  bool
 	lastW  int
 	lastH  int
@@ -46,7 +46,7 @@ func initGX() error {
 		return nil
 	}
 	log.Printf("setup: step1 NewBackend")
-	handle := gxapp.Use(rbandroid.NewBackend())
+	handle := app.Use(rbandroid.NewBackend())
 	host = handle
 	lw, lh := 1080, 720
 	if lastW > 0 && lastH > 0 {
@@ -58,7 +58,7 @@ func initGX() error {
 	}
 
 	log.Printf("setup: step2 Render (lw=%d lh=%d)", lw, lh)
-	gxa, err := handle.Render(func() any { return ui.Playground() }, gxapp.WindowConfig{
+	gxa, err := handle.Render(func() any { return ui.Playground() }, app.WindowConfig{
 		Title: "GX Playground (Android)", Width: lw, Height: lh,
 	})
 	if err != nil {

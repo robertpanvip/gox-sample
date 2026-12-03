@@ -3,11 +3,11 @@ package main
 import (
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
 // 界面结构对比：完成项行应带 text-decoration:line-through（RN textDecorationLine）。
-func propOf(n *gxscene.Node, key string) string {
+func propOf(n *scene.Node, key string) string {
 	if n == nil || n.Props == nil {
 		return ""
 	}
@@ -17,7 +17,7 @@ func propOf(n *gxscene.Node, key string) string {
 	return ""
 }
 
-func collect(n *gxscene.Node, key string, out *[]string) {
+func collect(n *scene.Node, key string, out *[]string) {
 	if n == nil {
 		return
 	}
@@ -30,7 +30,7 @@ func collect(n *gxscene.Node, key string, out *[]string) {
 }
 
 func TestTodo_ViewDecoration(t *testing.T) {
-	handler := gxscene.Handler(func(ctx gxscene.EventContext) {})
+	handler := scene.Handler(func(ctx scene.EventContext) {})
 	inst := Build_todo_view(handler)
 
 	var decorations []string

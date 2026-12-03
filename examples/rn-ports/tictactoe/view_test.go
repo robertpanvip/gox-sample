@@ -4,13 +4,13 @@ import (
 	"strings"
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
 // 界面结构对比：oracle 逐项来自 RN style.js 的 StyleSheet 定义。
 // 断言 GX 场景树中对应节点的属性存在（属性进树是布局正确的前提；
 // 实际布局结果由 gox-backend 的 percent-size-tictactoe 三端用例覆盖）。
-func propOf(n *gxscene.Node, key string) string {
+func propOf(n *scene.Node, key string) string {
 	if n == nil || n.Props == nil {
 		return ""
 	}
@@ -21,7 +21,7 @@ func propOf(n *gxscene.Node, key string) string {
 }
 
 // findByRole 深度优先找带 gx-role 或匹配 kind 的节点。
-func findByKind(n *gxscene.Node, kind string) *gxscene.Node {
+func findByKind(n *scene.Node, kind string) *scene.Node {
 	if n == nil {
 		return nil
 	}
@@ -36,7 +36,7 @@ func findByKind(n *gxscene.Node, kind string) *gxscene.Node {
 	return nil
 }
 
-func countCells(n *gxscene.Node) int {
+func countCells(n *scene.Node) int {
 	if n == nil {
 		return 0
 	}
@@ -51,7 +51,7 @@ func countCells(n *gxscene.Node) int {
 }
 
 func TestTicTacToe_ViewStructure(t *testing.T) {
-	handler := gxscene.Handler(func(ctx gxscene.EventContext) {})
+	handler := scene.Handler(func(ctx scene.EventContext) {})
 	inst := Build_tictactoe_view(handler)
 	root := inst.Root()
 
@@ -79,9 +79,9 @@ func TestTicTacToe_ViewStructure(t *testing.T) {
 	}
 
 	// 棋盘：找到含 flex-wrap 的节点（RN tabuleiro）。
-	var board *gxscene.Node
-	var walk func(*gxscene.Node)
-	walk = func(n *gxscene.Node) {
+	var board *scene.Node
+	var walk func(*scene.Node)
+	walk = func(n *scene.Node) {
 		if n == nil {
 			return
 		}

@@ -13,15 +13,15 @@ import (
 	rb "github.com/gox-projects/gox-backend/rust/go"
 	"github.com/robertpanvip/gox-playground/ui"
 	"github.com/robertpanvip/gox-playground/ui/interp"
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
+	app "github.com/robertpanvip/gox-core/runtime/app"
 	"github.com/robertpanvip/gox-core/widgets"
 )
 
 func main() {
 	// V2 接入层装配：gx.use(Backend) → Use(接口值) + 逐窗 Render。
-	handle := gxapp.Use(rb.NewBackend())
+	handle := app.Use(rb.NewBackend())
 	app, err := handle.Render(func() any { return ui.Playground() },
-		gxapp.WindowConfig{Title: "GX Playground (Desktop)", Width: 1400, Height: 860})
+		app.WindowConfig{Title: "GX Playground (Desktop)", Width: 1400, Height: 860})
 	if err != nil {
 		panic(err)
 	}

@@ -9,11 +9,11 @@
 //   - spacing 8：夸张值便于核验
 package main
 
-import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+import scene "github.com/robertpanvip/gox-core/runtime/scene"
 
-pub func SpacingLine(props gxscene.Props) *gxscene.Instance {
-    label := gxscene.get[string](props, "label")
-    ls := gxscene.get[string](props, "letter-spacing")
+pub func SpacingLine(props scene.Props) *scene.Instance {
+    label := scene.get[string](props, "label")
+    ls := scene.get[string](props, "letter-spacing")
     l, sp := label(), ls()
     return <div flex-direction="column" margin-bottom="14">
         <span font-size="12" color="#94a3b8" margin-bottom="4">{l}</span>
@@ -22,7 +22,7 @@ pub func SpacingLine(props gxscene.Props) *gxscene.Instance {
 }
 
 // Build_letter_spacing_title_view 三行对照，验证 letter-spacing 真实作用于 measure 与绘制。
-pub func Build_letter_spacing_title_view(handler gxscene.Handler) *gxscene.Instance {
+pub func Build_letter_spacing_title_view(handler scene.Handler) *scene.Instance {
     return <div flex="1" bg="#0f172a" padding-left="30" padding-top="24">
         <SpacingLine label="letter-spacing=0（默认紧凑）" letter-spacing="0" handler={handler}/>
         <SpacingLine label="letter-spacing=1（RN 标题真实值）" letter-spacing="1" handler={handler}/>

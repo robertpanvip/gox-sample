@@ -5,8 +5,8 @@
 package main
 
 import (
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
+	app "github.com/robertpanvip/gox-core/runtime/app"
 	rb "github.com/gox-projects/gox-backend/rust/go"
 )
 
@@ -14,11 +14,11 @@ func main() {
 	g := New_game()
 	_ = g
 
-	handle := gxapp.Use(rb.NewBackend())
-	nop := gxscene.Handler(func(ctx gxscene.EventContext) {})
+	handle := app.Use(rb.NewBackend())
+	nop := scene.Handler(func(ctx scene.EventContext) {})
 	app, err := handle.Render(func() any {
 		return Build_tictactoe_view(nop)
-	}, gxapp.WindowConfig{Title: "TicTacToe (GX port)", Width: 400, Height: 560})
+	}, app.WindowConfig{Title: "TicTacToe (GX port)", Width: 400, Height: 560})
 	if err != nil {
 		panic(err)
 	}

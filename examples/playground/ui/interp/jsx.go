@@ -5,13 +5,13 @@ import (
 	"strings"
 
 	"github.com/robertpanvip/gox-core/pkg/compiler"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
-// jsxBuilder 把一段 JSX 原文构建成 gxscene.Instance。
+// jsxBuilder 把一段 JSX 原文构建成 scene.Instance。
 // 采用编译期 opcode 的同一套结构，只是解析发生在运行时。
 type jsxBuilder struct {
-	ops    []gxscene.Op
+	ops    []scene.Op
 	getters []func() any
 	env    *Env
 }
@@ -23,14 +23,14 @@ func (b *jsxBuilder) slot(g func() any) int {
 }
 
 // renderJSX 解析 JSX 字符串并在 env 中渲染成场景树。
-func renderJSX(raw string, env *Env) *gxscene.Instance {
+func renderJSX(raw string, env *Env) *scene.Instance {
 	b := &jsxBuilder{env: env}
 	p := &jsxParser{src: raw}
 	node := p.parseElement()
-	if node == nil { return gxscene.Render(gxscene.Template{Ops: []gxscene.Op{}}) }
+	if node == nil { return scene.Render(scene.Template{Ops: []scene.Op{}}) }
 	b.buildNode(node)
-	tpl := gxscene.Template{Ops: b.ops, N: len(b.getters)}
-	inst := gxscene.Render(tpl, b.getters...)
+	tpl := scene.Template{Ops: b.ops, N: len(b.getters)}
+	inst := scene.Render(tpl, b.getters...)
 	return inst
 }
 
@@ -222,11 +222,11 @@ func (b *jsxBuilder) buildNode(node *jsxNodeRT) {
 		b.buildComponent(node)
 		return
 	}
-	b.ops = append(b.ops, gxscene.Op{Code: gxscene.OpElem, Arg: node.name})
+	b.ops = append(b.ops, scene.Op{Code: scene.OpElem, Arg: node.name})
 	// For 特殊：<For each={...}>{lambda}</For>
 	if node.name == "For" {
 		b.buildFor(node)
-		b.ops = append(b.ops, gxscene.Op{Code: gxscene.OpClose})
+		b.ops = append(b.ops, scene.Op{Code: scene.OpClose})
 		return
 	}
 	// 属性：按 JSX 里的顺序发出（与编译器一致）
@@ -235,32 +235,32 @@ func (b *jsxBuilder) buildNode(node *jsxNodeRT) {
 		lower := strings.ToLower(name)
 		if strings.HasPrefix(lower, "on") && len(name) > 2 {
 			// 事件：getter 必须返回后端能派发的真实 func()/func(EventContext)，
-			// 而不是 *Function 对象——gxscene.dispatchLocal 按具体签名 type switch。
+			// 而不是 *Function 对象——scene.dispatchLocal 按具体签名 type switch。
 			fn := b.expr(a.value)
 			slot := b.slot(func() any { return toHandler(fn(b.env), b.env) })
-			b.ops = append(b.ops, gxscene.Op{Code: gxscene.OpEvent, Key: name, Slot: slot})
+			b.ops = append(b.ops, scene.Op{Code: scene.OpEvent, Key: name, Slot: slot})
 			continue
 		}
 		if a.kind == 1 {
 			// 动态属性（style / class 等）
 			expr := b.expr(a.value)
 			slot := b.slot(func() any { return toAttrValue(expr(b.env)) })
-			b.ops = append(b.ops, gxscene.Op{Code: gxscene.OpDynAttr, Key: name, Slot: slot})
+			b.ops = append(b.ops, scene.Op{Code: scene.OpDynAttr, Key: name, Slot: slot})
 		} else {
-			b.ops = append(b.ops, gxscene.Op{Code: gxscene.OpAttr, Key: name, Arg: a.value})
+			b.ops = append(b.ops, scene.Op{Code: scene.OpAttr, Key: name, Arg: a.value})
 		}
 	}
 	// 子节点
 	for _, ch := range node.children {
 		b.buildChild(ch)
 	}
-	b.ops = append(b.ops, gxscene.Op{Code: gxscene.OpClose})
+	b.ops = append(b.ops, scene.Op{Code: scene.OpClose})
 }
 
 func (b *jsxBuilder) buildChild(ch jsxChildRT) {
 	switch ch.kind {
 	case 0: // 文本
-		b.ops = append(b.ops, gxscene.Op{Code: gxscene.OpChildText, Arg: ch.text})
+		b.ops = append(b.ops, scene.Op{Code: scene.OpChildText, Arg: ch.text})
 	case 1: // {expr}
 		expr := b.expr(ch.text)
 		// 检测 For 的 lambda children（含 "=>" 且含 JSX）
@@ -268,7 +268,7 @@ func (b *jsxBuilder) buildChild(ch jsxChildRT) {
 			return // 由父节点 For 的 buildFor 处理
 		}
 		slot := b.slot(func() any { return expr(b.env) })
-		b.ops = append(b.ops, gxscene.Op{Code: gxscene.OpDynChild, Slot: slot})
+		b.ops = append(b.ops, scene.Op{Code: scene.OpDynChild, Slot: slot})
 	case 2: // 元素
 		b.buildNode(ch.node)
 	case 3: // 条件分支
@@ -278,7 +278,7 @@ func (b *jsxBuilder) buildChild(ch jsxChildRT) {
 
 func (b *jsxBuilder) buildCond(c *jsxCondRT) {
 	selectors := make([]func() any, len(c.branches))
-	builders := make([]func() *gxscene.Instance, len(c.branches))
+	builders := make([]func() *scene.Instance, len(c.branches))
 	for i, br := range c.branches {
 		test := br.test
 		selectors[i] = func() any {
@@ -286,10 +286,10 @@ func (b *jsxBuilder) buildCond(c *jsxCondRT) {
 			return toBool(b.expr(test)(b.env))
 		}
 		children := br.children
-		builders[i] = func() *gxscene.Instance {
+		builders[i] = func() *scene.Instance {
 			sub := &jsxBuilder{env: b.env}
 			for _, ch := range children { sub.buildChild(ch) }
-			return gxscene.Render(gxscene.Template{Ops: sub.ops, N: len(sub.getters)}, sub.getters...)
+			return scene.Render(scene.Template{Ops: sub.ops, N: len(sub.getters)}, sub.getters...)
 		}
 	}
 	selector := func() int {
@@ -298,8 +298,8 @@ func (b *jsxBuilder) buildCond(c *jsxCondRT) {
 		}
 		return len(selectors) - 1
 	}
-	slot := b.slot(gxscene.BranchGetter(selector, builders...))
-	b.ops = append(b.ops, gxscene.Op{Code: gxscene.OpBranch, Slot: slot})
+	slot := b.slot(scene.BranchGetter(selector, builders...))
+	b.ops = append(b.ops, scene.Op{Code: scene.OpBranch, Slot: slot})
 }
 
 func (b *jsxBuilder) buildFor(node *jsxNodeRT) {
@@ -341,17 +341,17 @@ func (b *jsxBuilder) buildFor(node *jsxNodeRT) {
 		copy(out, xs)
 		return out
 	}
-	getter := gxscene.ForGetterOf[any](each, nil, func(item any) *gxscene.Instance {
+	getter := scene.ForGetterOf[any](each, nil, func(item any) *scene.Instance {
 		local := newEnv(b.env)
 		local.define(itemName, item, true) // item getter t() 读实时值
 		return renderJSX(jsxRaw, local)
 	})
 	slot := b.slot(getter)
-	b.ops = append(b.ops, gxscene.Op{Code: gxscene.OpFor, Slot: slot})
+	b.ops = append(b.ops, scene.Op{Code: scene.OpFor, Slot: slot})
 }
 
 // toHandler 把解释器函数值转成后端可派发的具体函数类型。
-// 后端 dispatchLocal 只认 func() 与 func(gxscene.EventContext)，必须匹配。
+// 后端 dispatchLocal 只认 func() 与 func(scene.EventContext)，必须匹配。
 func toHandler(v Value, env *Env) any {
 	switch f := v.(type) {
 	case Function:
@@ -362,7 +362,7 @@ func toHandler(v Value, env *Env) any {
 		// 带 EventContext 参数签名（demo 13 的 onCtx）
 		if len(fn.Params) >= 1 && strings.Contains(fn.Params[0].Type, "EventContext") {
 			p := fn.Params[0].Name
-			return func(ctx gxscene.EventContext) {
+			return func(ctx scene.EventContext) {
 				local := newEnv(fn.Closure)
 				local.define(p, ctx, false)
 				execBlock(fn.Body, local)
@@ -371,7 +371,7 @@ func toHandler(v Value, env *Env) any {
 		return func() { callValue(fn, nil, env) }
 	case func():
 		return f
-	case func(gxscene.EventContext):
+	case func(scene.EventContext):
 		return f
 	}
 	return nil
@@ -402,10 +402,10 @@ func (b *jsxBuilder) buildComponent(node *jsxNodeRT) {
 			if p.Name == "p" { local.define("p", props, false) }
 		}
 		v := execBlock(fn.Body, local)
-		if inst, ok := v.(*gxscene.Instance); ok { return inst }
+		if inst, ok := v.(*scene.Instance); ok { return inst }
 		return nil
 	})
-	b.ops = append(b.ops, gxscene.Op{Code: gxscene.OpDynChild, Slot: slot})
+	b.ops = append(b.ops, scene.Op{Code: scene.OpDynChild, Slot: slot})
 }
 
 func lowerFirst(s string) string {
@@ -421,10 +421,10 @@ func (b *jsxBuilder) expr(src string) func(*Env) Value {
 	return func(env *Env) Value { return e.eval(env) }
 }
 
-// toAttrValue 把求值结果转成后端能用的属性值：style 对象 → gxscene.Style。
+// toAttrValue 把求值结果转成后端能用的属性值：style 对象 → scene.Style。
 func toAttrValue(v Value) any {
 	if m, ok := v.(map[string]Value); ok {
-		st := gxscene.Style{}
+		st := scene.Style{}
 		rv := reflect.ValueOf(&st).Elem()
 		for k, val := range m {
 			field := kebabToField(k)

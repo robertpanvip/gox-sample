@@ -1,5 +1,5 @@
 // Package interp 是 GX 的轻量解释器：在运行时解释用户编辑的 GX 源码，
-// 构建 gxscene 场景树。playground 的 Run 按钮用它真正执行编辑后的代码，
+// 构建 scene 场景树。playground 的 Run 按钮用它真正执行编辑后的代码，
 // 而不是跑预编译好的 demo。
 //
 // 复用的部分：pkg/compiler 的词法器（compiler.New(src).AllTokens()）。

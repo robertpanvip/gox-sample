@@ -6,8 +6,8 @@ import (
 )
 
 // wrapWithRuntimeShell 的关键语义：
-//  1. gxscene2 → gxscene 别名统一（占位名遮蔽保护产生的别名）
-//  2. gxapp/gxweb import 注入到已有 import (...) 块
+//  1. gxscene2 → scene 别名统一（占位名遮蔽保护产生的别名）
+//  2. app/web import 注入到已有 import (...) 块
 //  3. 无块级 import 时在 package main 后新建 import 块
 //  4. 追加运行壳 main()；产物已含 main() 时不重复
 //  5. 缺少 package main 时报错
@@ -16,20 +16,20 @@ func TestWrapWithRuntimeShell_ImportBlock(t *testing.T) {
 	src := `package main
 
 import (
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
-func view() *gxscene.Instance { return nil }
+func view() *scene.Instance { return nil }
 `
 	got, err := wrapWithRuntimeShell(src)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	checks := []string{
-		`gxapp "github.com/robertpanvip/gox-core/runtime/app"`,
-		`gxweb "github.com/gox-projects/gox-backend/web"`,
+		`app "github.com/robertpanvip/gox-core/runtime/app"`,
+		`web "github.com/gox-projects/gox-backend/web"`,
 		"func main() {",
-		`gxweb.Open("#preview-target")`,
+		`web.Open("#preview-target")`,
 		"app.Render(func() any { return view() })",
 		"select {}",
 	}
@@ -51,7 +51,7 @@ func view() *gxscene.Instance { return nil }
 func TestWrapWithRuntimeShell_AliasUnify(t *testing.T) {
 	src := `package main
 import gxscene2 "github.com/robertpanvip/gox-core/runtime/scene"
-func view() *gxscene.Instance { return gxscene2.Render(gxscene2.Template{}) }
+func view() *scene.Instance { return gxscene2.Render(gxscene2.Template{}) }
 `
 	got, err := wrapWithRuntimeShell(src)
 	if err != nil {
@@ -71,9 +71,9 @@ func view() *gxscene.Instance { return gxscene2.Render(gxscene2.Template{}) }
 func TestWrapWithRuntimeShell_ExistingMain(t *testing.T) {
 	src := `package main
 import (
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
-func view() *gxscene.Instance { return nil }
+func view() *scene.Instance { return nil }
 func main() { println("user main") }
 `
 	got, err := wrapWithRuntimeShell(src)

@@ -2,7 +2,7 @@
 package demos
 
 import (
-    gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+    scene "github.com/robertpanvip/gox-core/runtime/scene"
     d01 "github.com/robertpanvip/gox-playground/ui/demos/d01"
     d02 "github.com/robertpanvip/gox-playground/ui/demos/d02"
     d03 "github.com/robertpanvip/gox-playground/ui/demos/d03"
@@ -20,7 +20,7 @@ import (
     d15 "github.com/robertpanvip/gox-playground/ui/demos/d15"
 )
 
-var views = []func() *gxscene.Instance{
+var views = []func() *scene.Instance{
     d01.View,
     d02.View,
     d03.View,
@@ -42,7 +42,7 @@ var views = []func() *gxscene.Instance{
 func Count() int { return len(views) }
 
 // View 构建第 i 个示例的实时场景树（切示例即运行）。越界回退到第一个。
-func View(i int) *gxscene.Instance {
+func View(i int) *scene.Instance {
     if i < 0 || i >= len(views) {
         return views[0]()
     }

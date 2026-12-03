@@ -155,7 +155,7 @@ func longSourceGX(n int) string {
 	for i := 0; i < n; i++ {
 		fmt.Fprintf(&b, "// sample line %03d with sig v%d = %d\n", i, i, i)
 	}
-	b.WriteString("func view() *gxscene.Instance { return nil }\n")
+	b.WriteString("func view() *scene.Instance { return nil }\n")
 	return b.String()
 }
 

@@ -13,11 +13,11 @@
 // transform 直接落在卡片叶节点自身（与 RN Animated.View 一致）。
 package main
 
-import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+import scene "github.com/robertpanvip/gox-core/runtime/scene"
 
 // EntryCard 投资卡片：单节点 + 不对称横向渐变，transform 作用于自身。
-pub func EntryCard(props gxscene.Props) *gxscene.Instance {
-    tf := gxscene.get[string](props, "transform")
+pub func EntryCard(props scene.Props) *scene.Instance {
+    tf := scene.get[string](props, "transform")
     t := tf()
     return <div width="180" height="90"
         bg="linear-gradient(90deg, #16a34a 0%, #7c3aed 100%)"
@@ -26,7 +26,7 @@ pub func EntryCard(props gxscene.Props) *gxscene.Instance {
 }
 
 // Build_transform_card_entry_view 三行对照，验证 translateY/scale 真实绘制生效。
-pub func Build_transform_card_entry_view(handler gxscene.Handler) *gxscene.Instance {
+pub func Build_transform_card_entry_view(handler scene.Handler) *scene.Instance {
     return <div flex="1" bg="#0f172a" align-items="flex-start" padding-left="40" padding-top="24">
         <span font-size="14" color="#e2e8f0" margin-bottom="8">静止基准（scale=1, translateY=0）</span>
         <EntryCard transform="translateY(0px) scale(1)" handler={handler}/>

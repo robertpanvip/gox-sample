@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
 // walkNodes 深度遍历场景树。
-func walkNodes(n *gxscene.Node, fn func(*gxscene.Node)) {
+func walkNodes(n *scene.Node, fn func(*scene.Node)) {
 	if n == nil {
 		return
 	}
@@ -32,7 +32,7 @@ func TestKeyboardBarRendered(t *testing.T) {
 	keys := 0
 	rows := 0
 	sampleRows := 0
-	walkNodes(root, func(n *gxscene.Node) {
+	walkNodes(root, func(n *scene.Node) {
 		if n.Props == nil {
 			return
 		}
@@ -63,7 +63,7 @@ func TestCompactLayoutByViewport(t *testing.T) {
 	SetKeyboardEnabled(false)
 	root := Playground().Root()
 	found := false
-	walkNodes(root, func(n *gxscene.Node) {
+	walkNodes(root, func(n *scene.Node) {
 		if cls, _ := n.Props["class"].(string); strings.Contains(cls, "gx-vk-bar") {
 			found = true
 		}

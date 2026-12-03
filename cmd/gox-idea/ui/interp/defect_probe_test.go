@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/robertpanvip/gox-core/runtime/signal"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
 // 本文件是「GUI 缺陷自动化检测」的解释器层探针。
@@ -15,11 +15,11 @@ import (
 // GUI 乱码（如 0x... 指针地址）可以在纯逻辑层被稳定、快速地断言，无需起窗口。
 
 // collectTexts 收集场景树里所有文本节点的文本。
-func collectTexts(n *gxscene.Node, out *[]string) {
+func collectTexts(n *scene.Node, out *[]string) {
 	if n == nil {
 		return
 	}
-	if n.Type == gxscene.NodeText && n.Text != "" {
+	if n.Type == scene.NodeText && n.Text != "" {
 		*out = append(*out, n.Text)
 	}
 	for _, c := range n.Children {
@@ -69,8 +69,8 @@ func TestPropGetterReactiveAfterClick(t *testing.T) {
 	res.Instance.BindLeafEffects(signal.Effect)
 	res.Instance.BindStructural(signal.Effect)
 
-	var findButton func(*gxscene.Node) *gxscene.Node
-	findButton = func(n *gxscene.Node) *gxscene.Node {
+	var findButton func(*scene.Node) *scene.Node
+	findButton = func(n *scene.Node) *scene.Node {
 		if n == nil {
 			return nil
 		}
@@ -88,7 +88,7 @@ func TestPropGetterReactiveAfterClick(t *testing.T) {
 	if btn == nil {
 		t.Fatal("找不到「改标题」button 节点")
 	}
-	if !btn.Dispatch("onClick", gxscene.EventContext{}) {
+	if !btn.Dispatch("onClick", scene.EventContext{}) {
 		t.Fatal("onClick 事件派发失败")
 	}
 

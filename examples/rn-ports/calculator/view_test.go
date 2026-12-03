@@ -13,11 +13,11 @@ import (
 	"strings"
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
 // propStr 从 Node.Props 取属性字符串值（静态 string 或 func() any）。
-func propStr(n *gxscene.Node, key string) string {
+func propStr(n *scene.Node, key string) string {
 	v, ok := n.Props[key]
 	if !ok { return "" }
 	switch x := v.(type) {
@@ -36,13 +36,13 @@ func propStrFromAny(v any) string {
 }
 
 // collect 递归收集场景树节点。
-func collect(n *gxscene.Node, out *[]*gxscene.Node) {
+func collect(n *scene.Node, out *[]*scene.Node) {
 	if n == nil { return }
 	*out = append(*out, n)
 	for _, c := range n.Children { collect(c, out) }
 }
 
-func dumpTree(t *testing.T, n *gxscene.Node, depth int) {
+func dumpTree(t *testing.T, n *scene.Node, depth int) {
 	if depth > 3 { return }
 	t.Logf("%snode kind=%q props=%v text=%q children=%d", strings.Repeat("  ", depth), n.Kind, keysOf(n.Props), n.Text, len(n.Children))
 	for _, c := range n.Children { dumpTree(t, c, depth+1) }
@@ -56,9 +56,9 @@ func keysOf(p map[string]any) []string {
 
 // 数字键变体底色：RN buttonNumeric.backgroundColor='#fcfcfc'。
 func TestRNCalculator_ViewStructure(t *testing.T) {
-	inst := Build_calc_view("0", gxscene.Handler(func(ctx gxscene.EventContext) {}))
+	inst := Build_calc_view("0", scene.Handler(func(ctx scene.EventContext) {}))
 	if inst == nil { t.Fatal("Build_calc_view 返回 nil") }
-	var nodes []*gxscene.Node
+	var nodes []*scene.Node
 	collect(inst.Root(), &nodes)
 	dumpTree(t, inst.Root(), 0)
 

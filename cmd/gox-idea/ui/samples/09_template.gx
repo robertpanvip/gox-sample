@@ -6,7 +6,7 @@ sig who = "world"
 func fullText() string { return greet(who) }
 func defaultText() string { return greet() }
 func change() { who = "GX" }
-func view() *gxscene.Instance {
+func view() *scene.Instance {
     return <div style={{ flexDirection: "column", gap: 8 }}>
         <button onClick={change} style={{ padding: 8 }}>换名字</button>
         <span style={{ color: "#c3e88d", fontSize: 16 }}>{fullText()}</span>

@@ -4,11 +4,11 @@
 // Skia 的 propNum / Rust 的 parse_px 不认 %（修复前退化成直角方块）。
 package main
 
-import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+import scene "github.com/robertpanvip/gox-core/runtime/scene"
 
 // Avatar 圆形头像：正方形盒子 + border-radius:50%（RN borderRadius 用数值时等价 width/2）。
-pub func Avatar(props gxscene.Props) *gxscene.Instance {
-    url := gxscene.get[string](props, "url")
+pub func Avatar(props scene.Props) *scene.Instance {
+    url := scene.get[string](props, "url")
     u := url()
     return <div width="96"
         height="96"
@@ -21,7 +21,7 @@ pub func Avatar(props gxscene.Props) *gxscene.Instance {
 }
 
 // Build_profile_view 个人资料卡片：圆形头像 + 用户名 + 副标题。
-pub func Build_profile_view(handler gxscene.Handler) *gxscene.Instance {
+pub func Build_profile_view(handler scene.Handler) *scene.Instance {
     return <div flex="1"
         bg="#f2f4f7"
         align-items="center"

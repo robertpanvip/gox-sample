@@ -8,14 +8,14 @@
 // 棋盘/格子的百分比尺寸正是 RN 标准写法，也是 GX 百分比宽度 bug 的复现点。
 package main
 
-import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+import scene "github.com/robertpanvip/gox-core/runtime/scene"
 
 // Cell 格子组件：对齐 RN celula + textoCelula/textoX/textoO。
 // props: mark ("" / "X" / "O"), color, handler
-pub func Cell(props gxscene.Props) *gxscene.Instance {
-    mark := gxscene.get[string](props, "mark")
-    color := gxscene.get[string](props, "color")
-    handler := gxscene.get[gxscene.Handler](props, "handler")
+pub func Cell(props scene.Props) *scene.Instance {
+    mark := scene.get[string](props, "mark")
+    color := scene.get[string](props, "color")
+    handler := scene.get[scene.Handler](props, "handler")
 
     m := mark()
     // 演示模式：初始空棋盘显示 "X" 占位，便于可视化验证 3×3 百分比网格布局
@@ -41,7 +41,7 @@ pub func Cell(props gxscene.Props) *gxscene.Instance {
 // Build_tictactoe_view 整页：标题 + 提示 + 3×3 棋盘。
 // 棋盘 div 内联（不用自定义组件嵌套，避免 GX 组件参数传递限制），
 // 对齐 RN container 居中布局 + tabuleiro flex-wrap:wrap。
-pub func Build_tictactoe_view(handler gxscene.Handler) *gxscene.Instance {
+pub func Build_tictactoe_view(handler scene.Handler) *scene.Instance {
     return <div flex="1"
         bg="#f2f2f2"
         align-items="center"

@@ -2,14 +2,14 @@
 type cardProps struct {
     sig title string
 }
-pub func card(p cardProps) *gxscene.Instance {
+pub func card(p cardProps) *scene.Instance {
     return <div style={{ background: "#1e293b", padding: 12, borderRadius: 8 }}>
         <b style={{ color: "#7dd3fc" }}>{p.title}</b>
     </div>
 }
 sig text = "Hello"
 func change() { text = "Changed" }
-func view() *gxscene.Instance {
+func view() *scene.Instance {
     return <div style={{ flexDirection: "column", gap: 8 }}>
         <button onClick={change} style={{ padding: 8 }}>改标题</button>
         <Card title={text}/>

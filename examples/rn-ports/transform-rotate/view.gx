@@ -8,11 +8,11 @@
 // transform 直接落在该叶节点自身（与 RN Animated.Image 一致）。
 package main
 
-import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+import scene "github.com/robertpanvip/gox-core/runtime/scene"
 
 // SortArrow 排序箭头：单节点 + 不对称横向渐变，transform 作用于自身。
-pub func SortArrow(props gxscene.Props) *gxscene.Instance {
-    angle := gxscene.get[string](props, "angle")
+pub func SortArrow(props scene.Props) *scene.Instance {
+    angle := scene.get[string](props, "angle")
     a := angle()
     return <div width="120" height="24"
         bg="linear-gradient(90deg, #ef4444 0%, #3b82f6 100%)"
@@ -20,7 +20,7 @@ pub func SortArrow(props gxscene.Props) *gxscene.Instance {
 }
 
 // Build_transform_rotate_view 上下两行：静止箭头 + 翻转 180° 箭头，便于对照。
-pub func Build_transform_rotate_view(handler gxscene.Handler) *gxscene.Instance {
+pub func Build_transform_rotate_view(handler scene.Handler) *scene.Instance {
     return <div flex="1" bg="#f8fafc" align-items="center" padding-top="40">
         <span font-size="15" color="#334155" margin-top="0">排序箭头（静止 0deg）</span>
         <SortArrow angle="rotate(0deg)" handler={handler}/>

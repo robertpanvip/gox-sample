@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
-func collectCardTransforms(n *gxscene.Node, out *[]string) {
+func collectCardTransforms(n *scene.Node, out *[]string) {
 	if n == nil {
 		return
 	}
@@ -22,7 +22,7 @@ func collectCardTransforms(n *gxscene.Node, out *[]string) {
 
 // 界面结构对比：对齐 RN Investments.js mainCard 的入场 translateY/scale。
 func TestTransformCardEntryView(t *testing.T) {
-	handler := gxscene.Handler(func(ctx gxscene.EventContext) {})
+	handler := scene.Handler(func(ctx scene.EventContext) {})
 	inst := Build_transform_card_entry_view(handler)
 
 	var tfs []string

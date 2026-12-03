@@ -4,17 +4,17 @@ import (
 	"strings"
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/runtime/signal"
 )
 
-// 背景：gxscene.Prop 只把 func() any 当动态 getter。读信号的函数若被静态求值
+// 背景：scene.Prop 只把 func() any 当动态 getter。读信号的函数若被静态求值
 // （foo()）传给 widgets.Text 的 value，则该值在 build 时锁定；承载 Text 的
 // OpDynChild slot 返回 *Instance，bindLeaves 不为外层 getter 建 effect（Issue #1），
-// 故信号变化不会刷新该文本。用真实 gxapp 接线（BindStructural + BindLeafEffects）复现。
+// 故信号变化不会刷新该文本。用真实 app 接线（BindStructural + BindLeafEffects）复现。
 
-func paintAll(inst *gxscene.Instance) string {
-	return (gxscene.TextBackend{}).Paint(inst.Root())
+func paintAll(inst *scene.Instance) string {
+	return (scene.TextBackend{}).Paint(inst.Root())
 }
 
 // TestStatusTextFollowsEditor 验证工具栏状态文本随编辑器状态更新。
@@ -22,7 +22,7 @@ func paintAll(inst *gxscene.Instance) string {
 func TestStatusTextFollowsEditor(t *testing.T) {
 	SetViewport(1360, 800)
 	LoadSample(0)
-	var inst *gxscene.Instance
+	var inst *scene.Instance
 	owner := signal.CreateRoot(func(o *signal.Owner) {
 		inst = PlaygroundFull()
 		inst.BindStructural(signal.Effect)
@@ -49,7 +49,7 @@ func TestStatusTextFollowsEditor(t *testing.T) {
 func TestPreviewTitleFollowsSample(t *testing.T) {
 	SetViewport(1360, 800)
 	LoadSample(0)
-	var inst *gxscene.Instance
+	var inst *scene.Instance
 	owner := signal.CreateRoot(func(o *signal.Owner) {
 		inst = previewPane()
 		inst.BindStructural(signal.Effect)
@@ -81,7 +81,7 @@ func trunc(s string) string {
 func TestSampleRowHighlightFollowsSelection(t *testing.T) {
 	SetViewport(1360, 800)
 	LoadSample(0)
-	var inst *gxscene.Instance
+	var inst *scene.Instance
 	owner := signal.CreateRoot(func(o *signal.Owner) {
 		inst = sampleList()
 		inst.BindStructural(signal.Effect)

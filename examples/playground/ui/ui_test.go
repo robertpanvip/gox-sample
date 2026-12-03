@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/runtime/signal"
 )
 
@@ -107,7 +107,7 @@ func TestPlaygroundSceneTree(t *testing.T) {
 	if root == nil {
 		t.Fatal("Root 为 nil")
 	}
-	txt := (gxscene.TextBackend{}).Paint(root)
+	txt := (scene.TextBackend{}).Paint(root)
 	// 标题、示例名、编辑器里的行号与高亮 token 都应出现在文本投影里。
 	// 注意：编辑器源码被切成逐 token 的 span，"sig count" 不会连成连续串，
 	// 故只断言标题、示例名与确实连续的输入片段。
@@ -138,15 +138,15 @@ func TestLoadSample(t *testing.T) {
 // 复现：点击示例切换后行数应随之增删（Counter 是 8 行，Hello 是 5 行）。
 // 需要像真实 app 那样 BindReactive，否则 getter 不重算。
 func TestEditorLineCountOnSampleSwitch(t *testing.T) {
-	// 用 signal.Effect 作为绑定器，与 gxapp 实际接线一致。
+	// 用 signal.Effect 作为绑定器，与 app 实际接线一致。
 	LoadSample(0) // Hello GX: 5 行
 	inst := Playground()
 	inst.BindStructural(signal.Effect)
 	inst.BindLeafEffects(signal.Effect)
-	_ = (gxscene.TextBackend{}).Paint(inst.Root()) // 首帧 5 行已建
+	_ = (scene.TextBackend{}).Paint(inst.Root()) // 首帧 5 行已建
 
 	LoadSample(1) // Counter: 8 行
-	txt8 := (gxscene.TextBackend{}).Paint(inst.Root())
+	txt8 := (scene.TextBackend{}).Paint(inst.Root())
 
 	// 代码是逐 token 的 span，连续串不会出现；改数行号 gutter 节点（完整文本）。
 	// 5 行示例行号为 1..5，8 行示例行号为 1..8，故 "6"/"7"/"8" 这些行号应新出现。

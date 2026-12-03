@@ -18,7 +18,7 @@ import (
 	"time"
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
+	app "github.com/robertpanvip/gox-core/runtime/app"
 	"github.com/robertpanvip/gox-core/runtime/probe"
 	"github.com/robertpanvip/gox-core/widgets"
 	"github.com/robertpanvip/gox-idea/ui"
@@ -60,9 +60,9 @@ func main() {
 	}
 
 	// V2 接入层装配：gx.use(Backend) → Use(接口值) + 逐窗 Render。
-	handle := gxapp.Use(rb.NewBackend())
+	handle := app.Use(rb.NewBackend())
 	app, err := handle.Render(func() any { return ui.Playground() },
-		gxapp.WindowConfig{Title: title, Width: 1400, Height: 860})
+		app.WindowConfig{Title: title, Width: 1400, Height: 860})
 	if err != nil {
 		panic(err)
 	}

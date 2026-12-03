@@ -20,7 +20,7 @@ import (
 	"os"
 	"strings"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/runtime/probe"
 	skprobe "github.com/gox-projects/gox-backend/skia"
 	rustprobe "github.com/gox-projects/gox-backend/rust/go"
@@ -123,8 +123,8 @@ func newDriver(name string) (probe.Driver, error) {
 	}
 }
 
-// loadScene 读取声明式场景 JSON，构建 gxscene.Node 树。
-func loadScene(path string) (root *gxscene.Node, width, height int, err error) {
+// loadScene 读取声明式场景 JSON，构建 scene.Node 树。
+func loadScene(path string) (root *scene.Node, width, height int, err error) {
 	if path == "" {
 		err = fmt.Errorf("缺少 -scene（场景 JSON）")
 		return

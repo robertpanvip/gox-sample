@@ -7,11 +7,11 @@
 // 导致这些内边距全部静默失效 → 桌面端/WEB 端文字贴边（三端不一致）。
 package main
 
-import gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+import scene "github.com/robertpanvip/gox-core/runtime/scene"
 
 // HeaderSection 对齐 RN headerSection：paddingHorizontal:15 + flex:1。
-pub func HeaderSection(props gxscene.Props) *gxscene.Instance {
-    title := gxscene.get[string](props, "title")
+pub func HeaderSection(props scene.Props) *scene.Instance {
+    title := scene.get[string](props, "title")
     t := title()
     return <div width="340"
         bg="#ffffff"
@@ -24,8 +24,8 @@ pub func HeaderSection(props gxscene.Props) *gxscene.Instance {
 }
 
 // NutritionHeader 对齐 RN nutritionHeader：paddingVertical:15 + alignItems:center。
-pub func NutritionHeader(props gxscene.Props) *gxscene.Instance {
-    label := gxscene.get[string](props, "label")
+pub func NutritionHeader(props scene.Props) *scene.Instance {
+    label := scene.get[string](props, "label")
     l := label()
     return <div width="340"
         flex-direction="row"
@@ -39,7 +39,7 @@ pub func NutritionHeader(props gxscene.Props) *gxscene.Instance {
 }
 
 // Build_food_info_header_view 食物详情头部 + 营养表头，验证 RN 简写与逐边 padding。
-pub func Build_food_info_header_view(handler gxscene.Handler) *gxscene.Instance {
+pub func Build_food_info_header_view(handler scene.Handler) *scene.Instance {
     return <div flex="1" bg="#eef1f5" align-items="center" padding-top="20">
         <HeaderSection title="鸡胸肉" handler={handler}/>
         <NutritionHeader label="营养成分 / 每100克" handler={handler}/>

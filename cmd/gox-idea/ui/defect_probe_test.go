@@ -47,7 +47,7 @@ func TestCaretPickRoundTripWithMeasuredWidths(t *testing.T) {
 	SetWideWidth(wide)
 
 	lines := []string{
-		"func view() *gxscene.Instance {",
+		"func view() *scene.Instance {",
 		"    return <div>Hello, {name}!</div>",
 		"    // 中文注释 变量",
 	}

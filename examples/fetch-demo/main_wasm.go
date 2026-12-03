@@ -10,10 +10,10 @@ import (
 	"github.com/robertpanvip/gox-core/runtime/loop"
 )
 
-// Web 宿主驱动：gxweb.Window 只提供 Post（RAF），用 WakeExecutor 补出 PostMicro，
+// Web 宿主驱动：web.Window 只提供 Post（RAF），用 WakeExecutor 补出 PostMicro，
 // 在 wake 里经 win.Post 投递下一帧 drain——不改 Web 后端现有渲染管线。
 //
-// 真实项目里 win 来自 gxweb.MustOpen("#app")；这里用 syscall/js 直接驱动，
+// 真实项目里 win 来自 web.MustOpen("#app")；这里用 syscall/js 直接驱动，
 // 演示 UIFetch 在浏览器/WASM 下通过 WakeExecutor 走通完整链路。
 func main() {
 	wakePosted := false

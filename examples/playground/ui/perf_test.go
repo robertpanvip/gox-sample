@@ -3,11 +3,11 @@ package ui
 import (
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/runtime/signal"
 )
 
-const benchLine = `    return <button onClick={func(ctx gxscene.EventContext) { inc() }}>{count}</button>`
+const benchLine = `    return <button onClick={func(ctx scene.EventContext) { inc() }}>{count}</button>`
 
 // BenchmarkHighlightLine 度量单行分词开销。
 func BenchmarkHighlightLine(b *testing.B) {
@@ -22,9 +22,9 @@ func BenchmarkHighlightLine(b *testing.B) {
 
 // BenchmarkRichTextHTML 度量富文本序列化开销；span 数直接决定 innerHTML 长度与浏览器解析成本。
 func BenchmarkRichTextHTML(b *testing.B) {
-	rt := gxscene.RichText{}
+	rt := scene.RichText{}
 	for _, t := range Highlight(benchLine) {
-		rt = append(rt, gxscene.RichSpan{Text: t.Text, Color: t.Color})
+		rt = append(rt, scene.RichSpan{Text: t.Text, Color: t.Color})
 	}
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {

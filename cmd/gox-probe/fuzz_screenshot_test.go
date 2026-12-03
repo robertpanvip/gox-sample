@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/robertpanvip/gox-core/runtime/probe"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
 // shotDriver 是最小 AppDriver mock：只关心 Capabilities/Snapshot/Trace，
@@ -20,7 +20,7 @@ type shotDriver struct {
 
 func (d *shotDriver) Name() string                                             { return d.caps.Backend }
 func (d *shotDriver) Capabilities() probe.Capabilities                         { return d.caps }
-func (d *shotDriver) Load(*gxscene.Node, int, int) error                       { return nil }
+func (d *shotDriver) Load(*scene.Node, int, int) error                       { return nil }
 func (d *shotDriver) LoadApp(*probe.AppBlueprint, probe.OffscreenConfig) error { return nil }
 func (d *shotDriver) Apply(probe.Action) error                                 { return nil }
 func (d *shotDriver) Trace() (*probe.RenderTrace, error) {

@@ -3,11 +3,11 @@ package ui
 import (
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
 // collectProp 递归收集场景树中某个 prop 的所有值（用于验证响应式样式）。
-func collectProp(n *gxscene.Node, key string, out *[]any) {
+func collectProp(n *scene.Node, key string, out *[]any) {
 	if n == nil {
 		return
 	}

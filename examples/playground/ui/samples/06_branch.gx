@@ -1,7 +1,7 @@
 // JSX 条件分支：if/else 编译成细粒度 Branch，条件变化只换分支子树
 sig on = true
 func toggle() { on = !on }
-func view() *gxscene.Instance {
+func view() *scene.Instance {
     return <div style={{ flexDirection: "column", gap: 8 }}>
         <button onClick={toggle} style={{ background: "#3b82f6", padding: 8, borderRadius: 6 }}>
             切换分支

@@ -3,7 +3,7 @@
 // GX Playground —— 网页端装配（web 后端 + wasm）。
 //
 // 与桌面端共用同一份 GX 场景树（ui.Playground）。差别仅在：
-//   - 后端：gxweb（把场景树渲染成真实 DOM）
+//   - 后端：web（把场景树渲染成真实 DOM）
 //   - 输入：前端 TS 监听键盘，调本文件暴露的 Gox API → GX 编辑命令
 //   - LSP：goxlsp 会话编译进同一个 wasm，无服务端，诊断/补全/hover 全在本地
 //
@@ -18,11 +18,11 @@ import (
 	"syscall/js"
 	"time"
 
-	gxweb "github.com/gox-projects/gox-backend/web"
+	web "github.com/gox-projects/gox-backend/web"
 	"github.com/robertpanvip/gox-core/pkg/compiler"
 	"github.com/robertpanvip/gox-core/pkg/goxlsp"
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	app "github.com/robertpanvip/gox-core/runtime/app"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/runtime/signal"
 	"github.com/robertpanvip/gox-core/widgets"
 	"github.com/robertpanvip/gox-playground/ui"
@@ -31,12 +31,12 @@ import (
 )
 
 // windowFirstLine 收集编辑器窗口首行的行号文本（诊断用）。
-func windowFirstLine(v *gxscene.Instance) string {
+func windowFirstLine(v *scene.Instance) string {
 	for _, c := range v.Root().Children {
 		var texts []string
-		var collect func(*gxscene.Node)
-		collect = func(x *gxscene.Node) {
-			if x.Type == gxscene.NodeText && x.Text != "" {
+		var collect func(*scene.Node)
+		collect = func(x *scene.Node) {
+			if x.Type == scene.NodeText && x.Text != "" {
 				texts = append(texts, x.Text)
 			}
 			for _, cc := range x.Children {
@@ -76,9 +76,9 @@ var lsp = goxlsp.New()
 // Go 编译器（compiler-worker）编译成 js/wasm 真实运行。
 //
 // compiler.CompileScene 的产物已是完整 Go 文件（含 package main + import 块 +
-// view 函数）。这里只需：(1) 在 import 块注入运行壳需要的 gxapp/gxweb；(2) 追加
+// view 函数）。这里只需：(1) 在 import 块注入运行壳需要的 app/web；(2) 追加
 // main()：把 view() 挂到 #preview-target 容器渲染。若产物用 gxscene2 别名
-// （占位名遮蔽保护），统一回 gxscene。
+// （占位名遮蔽保护），统一回 scene。
 func compiledGoSource() (string, error) {
 	src := ui.EditorText()
 	r, err := compiler.CompileScene("preview.gx", src)
@@ -106,8 +106,8 @@ func main() {
 	// 下示例列表被挤出、横向溢出、顶部截断。Android 端同理（见 android/main.go）。
 	injectViewport()
 
-	win := gxweb.MustOpen("#app")
-	app, err := gxapp.OpenWith(gxapp.WindowConfig{Title: "GX Playground (Web)", Backend: "web"}, win)
+	win := web.MustOpen("#app")
+	app, err := app.OpenWith(app.WindowConfig{Title: "GX Playground (Web)", Backend: "web"}, win)
 	if err != nil {
 		panic(err)
 	}
@@ -265,9 +265,9 @@ func main() {
 	g.Set("frameState", js.FuncOf(func(this js.Value, args []js.Value) any {
 		fs := win.ProbeFrame()
 		fs["dump"] = app.DebugDumpStructural()
-		fs["forResolves"] = gxscene.DebugForResolveCount()
+		fs["forResolves"] = scene.DebugForResolveCount()
 		fs["window"] = widgets.DebugLastWindow()
-		leaf, struct_, structEn, orphanID, orphanKind := gxscene.DebugSinkStats()
+		leaf, struct_, structEn, orphanID, orphanKind := scene.DebugSinkStats()
 		fs["sinkLeaf"] = leaf
 		fs["sinkStruct"] = struct_
 		fs["sinkStructEnabled"] = structEn
@@ -341,9 +341,9 @@ func main() {
 			}
 			st.SetText(sb.String())
 			maxLine := 0
-			var collect func(*gxscene.Node)
-			collect = func(x *gxscene.Node) {
-				if n, err := strconv.Atoi(strings.TrimSpace(x.Text)); err == nil && x.Type == gxscene.NodeText && n > maxLine {
+			var collect func(*scene.Node)
+			collect = func(x *scene.Node) {
+				if n, err := strconv.Atoi(strings.TrimSpace(x.Text)); err == nil && x.Type == scene.NodeText && n > maxLine {
 					maxLine = n
 				}
 				for _, c := range x.Children {
@@ -376,9 +376,9 @@ func main() {
 			before := draws
 			st.SetText(sb.String())
 			maxLine := 0
-			var collect func(*gxscene.Node)
-			collect = func(x *gxscene.Node) {
-				if n, err := strconv.Atoi(strings.TrimSpace(x.Text)); err == nil && x.Type == gxscene.NodeText && n > maxLine {
+			var collect func(*scene.Node)
+			collect = func(x *scene.Node) {
+				if n, err := strconv.Atoi(strings.TrimSpace(x.Text)); err == nil && x.Type == scene.NodeText && n > maxLine {
 					maxLine = n
 				}
 				for _, c := range x.Children {

@@ -1,7 +1,7 @@
 // 对象解构：{ x, y } := p 逐字段取值
 type point struct { x int; y int }
 func coord() point { return point{x: 3, y: 4} }
-func view() *gxscene.Instance {
+func view() *scene.Instance {
     p := coord()
     var { x, y } = p
     return <div style={{ flexDirection: "column", gap: 6 }}>

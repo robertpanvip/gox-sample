@@ -3,11 +3,11 @@ package main
 import (
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
 // 收集所有带 letter-spacing 的文本节点值，验证 RN 简写透传到样式层。
-func collectSpacing(n *gxscene.Node, out *[]string) {
+func collectSpacing(n *scene.Node, out *[]string) {
 	if n == nil {
 		return
 	}
@@ -20,7 +20,7 @@ func collectSpacing(n *gxscene.Node, out *[]string) {
 }
 
 func TestLetterSpacingTitleView(t *testing.T) {
-	handler := gxscene.Handler(func(ctx gxscene.EventContext) {})
+	handler := scene.Handler(func(ctx scene.EventContext) {})
 	inst := Build_letter_spacing_title_view(handler)
 
 	var spacings []string

@@ -21,7 +21,7 @@ func TestMeasuredWidthsKeepCaretPickInverse(t *testing.T) {
 
 	lines := []string{
 		"// sig 声明 + 裸读",
-		"func view() *gxscene.Instance {",
+		"func view() *scene.Instance {",
 		"    return <div>Hello, {name}!</div>",
 		"}",
 	}

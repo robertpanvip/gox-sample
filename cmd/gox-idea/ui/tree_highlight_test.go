@@ -11,16 +11,16 @@ package ui
 import (
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 	"github.com/robertpanvip/gox-core/runtime/signal"
 )
 
 // findTextNodeByLabel 在树里找文本恰好等于 label 的 text 节点。
-func findTextNodeByLabel(n *gxscene.Node, label string) *gxscene.Node {
+func findTextNodeByLabel(n *scene.Node, label string) *scene.Node {
 	if n == nil {
 		return nil
 	}
-	if n.Type == gxscene.NodeText && n.Text == label {
+	if n.Type == scene.NodeText && n.Text == label {
 		return n
 	}
 	for _, c := range n.Children {
@@ -39,7 +39,7 @@ func TestProjectTreeHighlightFollowsSelection(t *testing.T) {
 	LoadSample(0)
 	// 用 CreateRoot 隔离响应式 effect，测试结束 Dispose，避免残留 effect 污染
 	// 后续测试（同包其它测试也写全局示例/编辑器 signal）。
-	var inst *gxscene.Instance
+	var inst *scene.Instance
 	owner := signal.CreateRoot(func(o *signal.Owner) {
 		inst = Playground()
 		inst.BindReactive(signal.Effect)
@@ -87,9 +87,9 @@ func TestProjectTreeHighlightFollowsSelection(t *testing.T) {
 
 // TestMenuTriggerHighlightFollowsOpen 验证菜单 trigger 高亮随 OpenMenu 即时刷新。
 // 回归两次修复：① tone 从静态求值改 getter；② getter 必须是 func() any
-// （gxscene.Prop 只识别 func() any，func() string 会被当静态值而失效）。
+// （scene.Prop 只识别 func() any，func() string 会被当静态值而失效）。
 func TestMenuTriggerHighlightFollowsOpen(t *testing.T) {
-	var inst *gxscene.Instance
+	var inst *scene.Instance
 	owner := signal.CreateRoot(func(o *signal.Owner) {
 		inst = Playground()
 		inst.BindReactive(signal.Effect)

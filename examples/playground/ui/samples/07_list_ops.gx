@@ -2,7 +2,7 @@
 sig items = []string{"alpha", "beta"}
 func add() { items = append(items, "item") }
 func clear() { items = []string{} }
-func view() *gxscene.Instance {
+func view() *scene.Instance {
     return <div style={{ flexDirection: "column", gap: 8 }}>
         <div style={{ flexDirection: "row", gap: 8 }}>
             <button onClick={add} style={{ padding: 8, borderRadius: 6 }}>添加</button>

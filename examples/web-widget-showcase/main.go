@@ -10,8 +10,8 @@ package main
 import (
 	"syscall/js"
 
-	gxweb "github.com/gox-projects/gox-backend/web"
-	gxapp "github.com/robertpanvip/gox-core/runtime/app"
+	web "github.com/gox-projects/gox-backend/web"
+	app "github.com/robertpanvip/gox-core/runtime/app"
 	"github.com/robertpanvip/gox-core/showcase"
 	widgets "github.com/robertpanvip/gox-core/widgets"
 )
@@ -39,9 +39,9 @@ func main() {
 	}
 
 	// 接入层装配：gx.use(Backend) → Use(接口值) + 逐窗 Render（与桌面后端同一路径）。
-	handle := gxapp.Use(gxweb.NewBackend())
+	handle := app.Use(web.NewBackend())
 	app, err := handle.Render(func() any { return showcase.Build(showcase.DefaultWidth, 1500) },
-		gxapp.WindowConfig{Title: "Widget Showcase · Apple macOS", Width: showcase.DefaultWidth, Height: 1500})
+		app.WindowConfig{Title: "Widget Showcase · Apple macOS", Width: showcase.DefaultWidth, Height: 1500})
 	if err != nil {
 		panic(err)
 	}
@@ -56,7 +56,7 @@ func main() {
 	select {} // wasm main 返回即结束，保持事件回调可用
 }
 
-func registerThemeToggle(app *gxapp.App) {
+func registerThemeToggle(app *app.App) {
 	doc := js.Global().Get("document")
 	bar := doc.Call("createElement", "div")
 	bar.Call("setAttribute", "style",

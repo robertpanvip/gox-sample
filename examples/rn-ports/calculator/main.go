@@ -4,8 +4,8 @@
 package main
 
 import (
-    gxscene "github.com/robertpanvip/gox-core/runtime/scene"
-    gxapp "github.com/robertpanvip/gox-core/runtime/app"
+    scene "github.com/robertpanvip/gox-core/runtime/scene"
+    app "github.com/robertpanvip/gox-core/runtime/app"
     rb "github.com/gox-projects/gox-backend/rust/go"
 )
 
@@ -15,11 +15,11 @@ func main() {
     calc := New_calc()
     _ = calc
 
-    handle := gxapp.Use(rb.NewBackend())
-    nop := gxscene.Handler(func(ctx gxscene.EventContext) {})
+    handle := app.Use(rb.NewBackend())
+    nop := scene.Handler(func(ctx scene.EventContext) {})
     app, err := handle.Render(func() any {
         return Build_calc_view("0", nop)
-    }, gxapp.WindowConfig{Title: "Calculator (GX port)", Width: 400, Height: 640})
+    }, app.WindowConfig{Title: "Calculator (GX port)", Width: 400, Height: 640})
     if err != nil { panic(err) }
     defer handle.Close()
     _ = app

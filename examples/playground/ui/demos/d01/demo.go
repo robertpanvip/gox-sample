@@ -3,11 +3,11 @@ package d01
 import Signal "github.com/robertpanvip/gox-core/runtime/signal"
 
 import (
-    gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+    scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
 // sig 声明 + 裸读（编译器自动补 ()）
 var name = Signal.New("GX")
- func View() *gxscene.Instance {
-    return gxscene.Render(gxscene.Template{Ops:[]gxscene.Op{gxscene.Op{Code:gxscene.OpElem,Arg:"div",},gxscene.Op{Code:gxscene.OpChildText,Arg:"Hello, ",},gxscene.Op{Code:gxscene.OpDynChild,Slot:0,},gxscene.Op{Code:gxscene.OpChildText,Arg:"!",},gxscene.Op{Code:gxscene.OpClose,},},N:1,}, func() any{ return name() })
+ func View() *scene.Instance {
+    return scene.Render(scene.Template{Ops:[]scene.Op{scene.Op{Code:scene.OpElem,Arg:"div",},scene.Op{Code:scene.OpChildText,Arg:"Hello, ",},scene.Op{Code:scene.OpDynChild,Slot:0,},scene.Op{Code:scene.OpChildText,Arg:"!",},scene.Op{Code:scene.OpClose,},},N:1,}, func() any{ return name() })
 }

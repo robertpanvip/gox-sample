@@ -3,10 +3,10 @@ package main
 import (
 	"testing"
 
-	gxscene "github.com/robertpanvip/gox-core/runtime/scene"
+	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
-func collectTransform(n *gxscene.Node, out *[]string) {
+func collectTransform(n *scene.Node, out *[]string) {
 	if n == nil {
 		return
 	}
@@ -20,7 +20,7 @@ func collectTransform(n *gxscene.Node, out *[]string) {
 
 // 界面结构对比：对齐 RN FoodsList.js / Search.js 的 rotate(0deg) → rotate(180deg) 翻转。
 func TestTransformRotateView(t *testing.T) {
-	handler := gxscene.Handler(func(ctx gxscene.EventContext) {})
+	handler := scene.Handler(func(ctx scene.EventContext) {})
 	inst := Build_transform_rotate_view(handler)
 
 	var angles []string
