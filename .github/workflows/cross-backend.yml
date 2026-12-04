@@ -1,0 +1,45 @@
+# 跨后端层：阶段 4 四级一致性对比（gox-sample-gpui）。
+# 阶段 5（P1-7）分层之一。Probe 协议变更需触发此层验证后端兼容性。
+name: Cross Backend Conformance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'runtime/probe/conformance.go'
+      - 'runtime/probe/probe.go'
+      - 'scripts/e2e/run_conformance.sh'
+      - 'go.mod'
+      - '.github/workflows-test/cross-backend.yml'
+  # 上游协议变更可手动拉起：gh workflow run cross-backend.yml
+  workflow_dispatch:
+
+jobs:
+  conformance:
+    name: 四级一致性（L1行为/L2布局/L3视觉/L4性能）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: gox-sample
+      - uses: actions/checkout@v4
+        with:
+          repository: gox-projects/gox-sample-gpui
+          path: gox-sample-gpui
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: 安装离屏依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgl1-mesa-dri libxkbcommon-x11-0 fonts-noto-cjk >/dev/null
+      - name: 运行一致性矩阵
+        working-directory: gox-sample-gpui
+        run: bash scripts/e2e/run_conformance.sh
+        env:
+          GOX_REPORT_JSON: report/conformance.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conformance-report
+          path: gox-sample-gpui/report/
