@@ -16,7 +16,7 @@ cd examples/icon-gallery
 go run .
 ```
 
-无需 GUI / OpenGL：使用 `app.open` 的 headless 默认后端，`app.render` 构建场景树后即以文本形式打印，可验证图标解析与场景树构建全链路。输出中每个图标都是带 `canvas-ops` 矢量指令的 `<canvas>` 节点。
+无需 GUI / OpenGL：使用 `app.open` 的 headless 默认后端（遗留入口；**新代码推荐用 `app.use(app.HeadlessBackend())` + `handle.render(...)`**），`app.render` 构建场景树后即以文本形式打印，可验证图标解析与场景树构建全链路。输出中每个图标都是带 `canvas-ops` 矢量指令的 `<canvas>` 节点。
 
 ## 演示内容
 

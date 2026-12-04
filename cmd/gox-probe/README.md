@@ -64,7 +64,7 @@ go run ./cmd/gox-probe golden -base base.png -cur cur.png -tol 0
 
 ## 真实应用 Offscreen 运行（核心）
 
-真实 app **自带** `-offscreen` 模式，复用自己的 build 函数，走完整 `app.OpenWith → app.Render` 生命周期（组件副作用、signal/effect、响应式接线全部发生），不是另写的测试组件：
+真实 app **自带** `-offscreen` 模式，复用自己的 build 函数，走完整 `app.OpenWith → app.Render` 生命周期（组件副作用、signal/effect、响应式接线全部发生，`OpenWith` 为探针内部使用的遗留装配入口，业务代码推荐用 `app.use`），不是另写的测试组件：
 
 ```sh
 # desktop-demo（PULSE 看板）：GPU 单轨（llvmpipe 软件模拟）
