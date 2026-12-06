@@ -176,13 +176,14 @@ func convertCall(fset *token.FileSet, call *ast.CallExpr, getterIdents map[strin
 	if !ok {
 		return "", false
 	}
-	// 必须是 gxscene.Props{...}
+	// 必须是 scene.Props{...} 或旧名 gxscene.Props{...}
+	// （包名去 gx 前缀重构后产物用 scene，旧产物可能仍写 gxscene，两者都要迁移）。
 	lt, ok := lit.Type.(*ast.SelectorExpr)
 	if !ok {
 		return "", false
 	}
 	lp, ok := lt.X.(*ast.Ident)
-	if !ok || lp.Name != "gxscene" || lt.Sel.Name != "Props" {
+	if !ok || (lp.Name != "scene" && lp.Name != "gxscene") || lt.Sel.Name != "Props" {
 		return "", false
 	}
 
