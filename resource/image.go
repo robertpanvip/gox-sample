@@ -8,9 +8,10 @@
 //	img.complete                 →  img.Ready()
 //	img.naturalWidth             →  img.Decoded().Bounds().Dx()（位图）
 //	img.src（浏览器缓存后 URL）   →  img.Src()（data URI，三端通吃）
+//	img.onload / img.onerror     →  resource.LoadImageAsync(...) / img.OnLoad(...)
 //
 // 设计要点：
-//   - 同步加载（本阶段不做 onload 异步回调），LoadImage 返回即就绪或带错误；
+//   - LoadImage 同步加载，返回即就绪或带错误；异步 onload/onerror 见 async.go；
 //   - Src() 输出 data:image/...;base64,... —— Rust image.rs / svg_pick.rs 与
 //     Web DOM 都直接接受，避免本地绝对路径在 wasm 端不可达；
 //   - 缓存按「展开后的引用」做 key，res:// 与裸路径指向同一文件只缓存一份；
