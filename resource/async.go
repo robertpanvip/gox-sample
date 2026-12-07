@@ -1,26 +1,35 @@
-// Image 的异步加载层：Web 语义的 onload / onerror 回调。
+// Image 的异步通知层：发布订阅 + 执行上下文注入。
 //
-// 设计边界：
-//   - 加载仍走同步的 LoadImage（缓存 / 单飞 / LRU 全部复用），只是放进后台
-//     goroutine，不阻塞调用方；缓存层本身一行不改。
-//   - 回调一律经 signal.Safe 投递回 UI Runtime 执行——signal 有线程守卫，
-//     后台 goroutine 直接触碰 Signal 会触发 ThreadViolation；投递后回调里可
-//     安全读写 Signal 驱动重绘。
-//   - UI Runtime 未初始化 / 已关闭时回调不会执行（不静默退化为同步执行），
-//     投递结果可通过 AsyncStats 观测。
-//   - 即使命中缓存，回调也只在后台加载完成后异步投递，不在调用栈内同步执行。
+// 分层原则：本包不依赖任何 UI / 响应式系统。加载完成是一个"事件"，
+// 如何消费（同步读字节、投递 UI 重绘、投递其它线程）由订阅方通过
+// Dispatcher 注入决定 —— resource 只负责"发布事件"。
+//
+// Dispatcher 的签名与 gx-core 的 signal.Safe 完全一致，UI 场景可直接传入；
+// headless / 预加载 / 测试场景传 nil，回调在发布方 goroutine 同步执行。
 package resource
 
 import (
+	"sync"
 	"sync/atomic"
-
-	"github.com/robertpanvip/gox-core/runtime/signal"
 )
 
-// AsyncStatsSnapshot 是异步回调投递的观测快照。
+// Dispatcher 决定回调的执行上下文。
+//
+//   - nil：回调在发布方 goroutine 同步直接执行（零依赖，headless 友好）；
+//   - signal.Safe：回调被投递到 UI Runtime，内部可安全读写 Signal 驱动重绘。
+//
+// 签名为 func(func()) error，与 gx-core/runtime/signal.Safe 完全一致。
+// 返回非 nil 表示投递失败、fn 未执行；这类失败计入 AsyncStats.Dropped。
+type Dispatcher func(fn func()) error
+
+// Listener 是加载完成事件的订阅回调。成功与失败都会经对应入口触发，
+// 用 im.Ready() / im.Err() 可区分。
+type Listener func(*Image)
+
+// AsyncStatsSnapshot 是回调派发的观测快照。
 type AsyncStatsSnapshot struct {
-	Delivered uint64 // 成功投递到 UI Runtime 的回调数
-	Dropped   uint64 // 投递失败（UI 未初始化/已关闭/被拒绝）而丢弃的回调数
+	Delivered uint64 // 成功执行的回调数（含同步直接执行）
+	Dropped   uint64 // dispatch 返回错误而丢弃的回调数
 }
 
 var (
@@ -28,7 +37,7 @@ var (
 	asyncDropped   atomic.Uint64
 )
 
-// AsyncStats 返回异步回调投递统计快照。
+// AsyncStats 返回回调派发统计快照。
 func AsyncStats() AsyncStatsSnapshot {
 	return AsyncStatsSnapshot{
 		Delivered: asyncDelivered.Load(),
@@ -36,51 +45,119 @@ func AsyncStats() AsyncStatsSnapshot {
 	}
 }
 
-// LoadImageAsync 在后台加载图片，完成后把 onload / onerror 投递到 UI 上下文执行。
-// 成功调用 onload(img)，失败调用 onerror(err)；任一可为 nil（跳过该回调）。
-// 同一引用并发调用共享 LoadImage 的单飞加载，但每次调用各自触发自己的回调。
-func LoadImageAsync(ref string, onload func(*Image), onerror func(error)) {
+// dispatchCall 按 d 的约定执行 fn 并记账。d 为 nil 时同步直接执行。
+func dispatchCall(d Dispatcher, fn func()) error {
+	if fn == nil {
+		return nil
+	}
+	if d == nil {
+		fn()
+		asyncDelivered.Add(1)
+		return nil
+	}
+	if err := d(fn); err != nil {
+		asyncDropped.Add(1)
+		return err
+	}
+	asyncDelivered.Add(1)
+	return nil
+}
+
+// Subscription 是一次后台加载的发布订阅句柄。
+// 可注册任意多个 OnLoad / OnError 监听者；加载完成后广播给全部监听者。
+// 加载已完成（含失败）后才注册的监听者会立即收到当前结果。
+type Subscription struct {
+	mu       sync.Mutex
+	dispatch Dispatcher
+	done     bool
+	img      *Image
+	loads    []Listener
+	errors   []func(error)
+}
+
+// LoadImageAsync 后台加载图片并返回订阅句柄，不阻塞调用方。
+// 加载走 LoadImage 的缓存 / 单飞 / LRU；本层只管"何时发布"与"在哪个上下文发布"。
+// dispatch 见 Dispatcher：nil 时回调在后台加载完成的 goroutine 直接执行。
+func LoadImageAsync(ref string, dispatch Dispatcher) *Subscription {
+	s := &Subscription{dispatch: dispatch}
 	go func() {
 		img := LoadImage(ref)
-		if img.Ready() {
-			if onload != nil {
-				_ = postAsync(func() { onload(img) })
-			}
-			return
+		s.mu.Lock()
+		s.img = img
+		s.done = true
+		loads, errors := s.loads, s.errors
+		s.loads, s.errors = nil, nil
+		s.mu.Unlock()
+
+		for _, fn := range loads {
+			_ = dispatchCall(dispatch, func() { fn(img) })
 		}
-		if onerror != nil {
+		if !img.Ready() {
 			err := img.Err()
-			_ = postAsync(func() { onerror(err) })
+			for _, fn := range errors {
+				_ = dispatchCall(dispatch, func() { fn(err) })
+			}
 		}
 	}()
+	return s
 }
 
-// postAsync 把回调投递到 UI Runtime；投递失败不静默，计入统计并返回错误。
-func postAsync(fn func()) error {
-	err := signal.Safe(fn)
-	if err != nil {
-		asyncDropped.Add(1)
-	} else {
-		asyncDelivered.Add(1)
+// OnLoad 注册成功监听；已加载完成时按 dispatch 立即派发当前结果。
+func (s *Subscription) OnLoad(fn Listener) {
+	if fn == nil {
+		return
 	}
-	return err
+	s.mu.Lock()
+	if s.done {
+		img := s.img
+		s.mu.Unlock()
+		if img.Ready() {
+			_ = dispatchCall(s.dispatch, func() { fn(img) })
+		}
+		return
+	}
+	s.loads = append(s.loads, fn)
+	s.mu.Unlock()
 }
 
-// OnLoad 在图片加载成功时把 cb 投递到 UI 上下文（对齐 Web 的 img.onload）。
-// 失败图片不触发，cb 为 nil 返回 nil；返回值是 signal.Safe 的投递结果。
-func (im *Image) OnLoad(cb func(*Image)) error {
-	if cb == nil || !im.Ready() {
+// OnError 注册失败监听；已加载完成时按 dispatch 立即派发当前错误。
+func (s *Subscription) OnError(fn func(error)) {
+	if fn == nil {
+		return
+	}
+	s.mu.Lock()
+	if s.done {
+		img := s.img
+		s.mu.Unlock()
+		if !img.Ready() {
+			err := img.Err()
+			_ = dispatchCall(s.dispatch, func() { fn(err) })
+		}
+		return
+	}
+	s.errors = append(s.errors, fn)
+	s.mu.Unlock()
+}
+
+// Ready 报告后台加载是否已结束（成功或失败）。
+func (s *Subscription) Ready() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.done
+}
+
+// Image 返回加载结果；未完成时为 nil。
+func (s *Subscription) Image() *Image {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.img
+}
+
+// Subscribe 是 LoadImage 同步结果的便捷发布入口：把已就绪的 im 按 dispatch
+// 派发给 fn（nil dispatch 即同步调用）。多订阅者各自独立，互不影响。
+func (im *Image) Subscribe(fn Listener, dispatch Dispatcher) error {
+	if fn == nil {
 		return nil
 	}
-	return postAsync(func() { cb(im) })
-}
-
-// OnError 在图片加载失败时把 cb 投递到 UI 上下文（对齐 Web 的 img.onerror）。
-// 成功图片不触发，cb 为 nil 返回 nil；返回值是 signal.Safe 的投递结果。
-func (im *Image) OnError(cb func(error)) error {
-	if cb == nil || im.Ready() {
-		return nil
-	}
-	err := im.Err()
-	return postAsync(func() { cb(err) })
+	return dispatchCall(dispatch, func() { fn(im) })
 }
