@@ -308,23 +308,6 @@ func main() {
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
-					res["lockedBatch"] = "panic:" + fmt.Sprint(r)
-				}
-			}()
-			// LockedGetter（编译器 sig 字段档5 的信号源）Batch 内写入 → effect 重跑？
-			// 与 EditorState.lineCount 的真实写路径同构。
-			v := 0
-			lg := signal.LockedGetter(func() int { return v }, func(x int) { v = x })
-			ran := false
-			h := signal.Effect(func() { _ = lg(); ran = true })
-			ran = false
-			signal.Batch(func() { lg(1) })
-			h.Dispose()
-			res["lockedBatch"] = ran
-		}()
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
 					res["miniScene"] = "panic:" + fmt.Sprint(r)
 				}
 			}()
