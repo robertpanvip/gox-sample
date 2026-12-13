@@ -412,6 +412,13 @@ pub func Playground() *scene.Instance {
     </div>
 }
 
+// diagModalContent 诊断弹窗正文：提取成具名函数，避免 lambda 包 JSX 在 props 值位置残留。
+func diagModalContent() any {
+    return <div style={{ whiteSpace: "pre-wrap", fontFamily: "monospace", fontSize: "12", lineHeight: "18px", maxHeight: "420", overflow: "auto", color: widgets.ThemeText }}>
+        {DiagModalText()}
+    </div>
+}
+
 // diagModal 诊断弹窗：受控开关 + 多行等宽文本（preWrap 保留换行）。
 func diagModal() *scene.Instance {
     return widgets.Modal(scene.Props{
@@ -419,11 +426,7 @@ func diagModal() *scene.Instance {
         "onOpenChange": SetDiagModalOpen,
         "title": func() any { return "GPU / 渲染诊断" },
         "width": "560",
-        "content": func() any {
-            return <div style={{ whiteSpace: "pre-wrap", fontFamily: "monospace", fontSize: "12", lineHeight: "18px", maxHeight: "420", overflow: "auto", color: widgets.ThemeText }}>
-                {DiagModalText()}
-            </div>
-        },
+        "content": diagModalContent,
         "actions": func() any {
             label := "一键复制诊断"
             if DiagCopied() { label = "已复制 ✓" }
