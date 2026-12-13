@@ -12,12 +12,13 @@
 // 转译：gox build examples/icon-gallery/app.gx -o main.go && go run .
 package main
 
+import Signal "github.com/robertpanvip/gox-core/runtime/signal"
+
 import (
 	"fmt"
 	app "github.com/robertpanvip/gox-core/runtime/app"
 	gxicon "github.com/robertpanvip/gox-core/runtime/icon"
 	scene "github.com/robertpanvip/gox-core/runtime/scene"
-	Signal "github.com/robertpanvip/gox-core/runtime/signal"
 	widgets "github.com/robertpanvip/gox-core/widgets"
 )
 
@@ -39,13 +40,13 @@ func main() {
 	// 头部 + 具名演示 + 全量网格。网格每项 = 图标 + 名称文本。
 	app.Render(func() any {
 		return scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "div"}, scene.Op{Code: scene.OpAttr, Arg: "#1c1c1e", Key: "bg"}, scene.Op{Code: scene.OpAttr, Arg: "24", Key: "padding"}, scene.Op{Code: scene.OpAttr, Arg: "column", Key: "flex-direction"}, scene.Op{Code: scene.OpAttr, Arg: "16", Key: "gap"}, scene.Op{Code: scene.OpAttr, Arg: "760", Key: "height"}, scene.Op{Code: scene.OpElem, Arg: "div"}, scene.Op{Code: scene.OpAttr, Arg: "column", Key: "flex-direction"}, scene.Op{Code: scene.OpAttr, Arg: "6", Key: "gap"}, scene.Op{Code: scene.OpElem, Arg: "div"}, scene.Op{Code: scene.OpAttr, Arg: "#ffffff", Key: "color"}, scene.Op{Code: scene.OpAttr, Arg: "26", Key: "font-size"}, scene.Op{Code: scene.OpAttr, Arg: "bold", Key: "weight"}, scene.Op{Code: scene.OpChildText, Arg: "Gox Icon Gallery"}, scene.Op{Code: scene.OpClose}, scene.Op{Code: scene.OpElem, Arg: "div"}, scene.Op{Code: scene.OpAttr, Arg: "#98989f", Key: "color"}, scene.Op{Code: scene.OpAttr, Arg: "13", Key: "font-size"}, scene.Op{Code: scene.OpDynChild, Slot: 0}, scene.Op{Code: scene.OpClose}, scene.Op{Code: scene.OpClose}, scene.Op{Code: scene.OpComp, Arg: "widgets.card", Slot: 1}, scene.Op{Code: scene.OpComp, Arg: "widgets.card", Slot: 2}, scene.Op{Code: scene.OpClose}}, N: 3}, func() any { return fmt.Sprint(len(names)) + " 个内置矢量图标 · 组件库预制具名组件" }, func() any {
-			return widgets.Card(widgets.CardProps{Title: Signal.New("NAMED COMPONENTS"), Width: Signal.New("932"), Padding: "16", Tone: Signal.New("primary"), Children: scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "#frag"}, scene.Op{Code: scene.OpComp, Arg: "NamedDemo", Slot: 0}, scene.Op{Code: scene.OpClose}}, N: 1}, func() any { return NamedDemo(scene.Props{}) })})
+			return widgets.Card(widgets.CardProps{Title: Signal.New("NAMED COMPONENTS"), Tone: Signal.New("primary"), Width: Signal.New("932"), Children: scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "#frag"}, scene.Op{Code: scene.OpComp, Arg: "NamedDemo", Slot: 0}, scene.Op{Code: scene.OpClose}}, N: 1}, func() any { return NamedDemo(scene.Props{}) }), Padding: "16"})
 		}, func() any {
-			return widgets.Card(widgets.CardProps{Title: Signal.New("ALL ICONS"), Width: Signal.New("932"), Padding: "16", Tone: Signal.New("info"), Children: scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "#frag"}, scene.Op{Code: scene.OpElem, Arg: "div"}, scene.Op{Code: scene.OpAttr, Arg: "row", Key: "flex-direction"}, scene.Op{Code: scene.OpAttr, Arg: "12", Key: "gap"}, scene.Op{Code: scene.OpAttr, Arg: "wrap", Key: "flex-wrap"}, scene.Op{Code: scene.OpAttr, Arg: "900", Key: "width"}, scene.Op{Code: scene.OpFor, Slot: 0}, scene.Op{Code: scene.OpClose}, scene.Op{Code: scene.OpClose}}, N: 1}, scene.ForGetterOf[string](func() []string { return names }, nil, func(name string) *scene.Instance {
+			return widgets.Card(widgets.CardProps{Title: Signal.New("ALL ICONS"), Tone: Signal.New("info"), Width: Signal.New("932"), Children: scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "#frag"}, scene.Op{Code: scene.OpElem, Arg: "div"}, scene.Op{Code: scene.OpAttr, Arg: "row", Key: "flex-direction"}, scene.Op{Code: scene.OpAttr, Arg: "12", Key: "gap"}, scene.Op{Code: scene.OpAttr, Arg: "wrap", Key: "flex-wrap"}, scene.Op{Code: scene.OpAttr, Arg: "900", Key: "width"}, scene.Op{Code: scene.OpFor, Slot: 0}, scene.Op{Code: scene.OpClose}, scene.Op{Code: scene.OpClose}}, N: 1}, scene.ForGetterOf[string](func() []string { return names }, nil, func(name string) *scene.Instance {
 				return scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "div"}, scene.Op{Code: scene.OpAttr, Arg: "column", Key: "flex-direction"}, scene.Op{Code: scene.OpAttr, Arg: "4", Key: "gap"}, scene.Op{Code: scene.OpAttr, Arg: "center", Key: "align"}, scene.Op{Code: scene.OpAttr, Arg: "88", Key: "width"}, scene.Op{Code: scene.OpAttr, Arg: "8", Key: "padding"}, scene.Op{Code: scene.OpComp, Arg: "widgets.icon", Slot: 0}, scene.Op{Code: scene.OpElem, Arg: "span"}, scene.Op{Code: scene.OpAttr, Arg: "#98989f", Key: "color"}, scene.Op{Code: scene.OpAttr, Arg: "10", Key: "font-size"}, scene.Op{Code: scene.OpDynChild, Slot: 1}, scene.Op{Code: scene.OpClose}, scene.Op{Code: scene.OpClose}}, N: 2}, func() any {
 					return widgets.Icon(scene.Props{"name": func() any { return name }, "size": "24", "color": "#0a84ff"})
 				}, func() any { return name })
-			}))})
+			})), Padding: "16"})
 		})
 	})
 }
