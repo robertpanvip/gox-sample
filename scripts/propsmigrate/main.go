@@ -20,9 +20,66 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path"
 	"strconv"
 	"strings"
 )
+
+// signalAlias 是当前文件里 signal 包的引用别名。重建产物惯用 "Signal"，
+// 手写源码惯用 "signal"。迁移时按探测结果生成 <alias>.New / <alias>.Computed，
+// 保证两种写法都能编译。每个文件迁移前由 detectSignalAlias 刷新。
+var signalAlias = "Signal"
+
+// needSignalImport 表示源文件原本没有 import signal 包，迁移生成了 Signal.* 后
+// 需要补上 import。detectSignalAlias 探测不到时置 true。
+var needSignalImport bool
+
+// detectSignalAlias 从 import 段探测 signal 包别名：显式别名优先，
+// 否则取包路径末段（signal），探测不到时回退默认值 "Signal" 并标记需补 import。
+func detectSignalAlias(f *ast.File) string {
+	for _, imp := range f.Imports {
+		p, err := strconv.Unquote(imp.Path.Value)
+		if err != nil || path.Base(p) != "signal" {
+			continue
+		}
+		if imp.Name != nil {
+			return imp.Name.Name
+		}
+		return "signal"
+	}
+	needSignalImport = true
+	return "Signal"
+}
+
+// addSignalImport 在已 parse 的文件上补入 Signal 包 import。
+// 复用已有的 import GenDecl（有括号块则加一行，否则新建一个），保证 format 输出正确。
+func addSignalImport(f *ast.File) {
+	const sigPath = "github.com/robertpanvip/gox-core/runtime/signal"
+	spec := &ast.ImportSpec{
+		Name: ast.NewIdent(signalAlias),
+		Path: &ast.BasicLit{Kind: token.STRING, Value: strconv.Quote(sigPath)},
+	}
+	for _, d := range f.Decls {
+		gd, ok := d.(*ast.GenDecl)
+		if !ok || gd.Tok != token.IMPORT {
+			continue
+		}
+		if gd.Lparen.IsValid() {
+			gd.Specs = append(gd.Specs, spec)
+		} else {
+			// 单条 import（无括号）：转成括号块。
+			gd.Lparen = token.Pos(1)
+			gd.Rparen = token.Pos(2)
+			gd.Specs = append(gd.Specs, spec)
+		}
+		f.Imports = append(f.Imports, spec)
+		return
+	}
+	// 完全没有 import 段：新建一个 GenDecl 放到最前。
+	gd := &ast.GenDecl{Tok: token.IMPORT, Lparen: token.Pos(1), Rparen: token.Pos(2), Specs: []ast.Spec{spec}}
+	f.Decls = append([]ast.Decl{gd}, f.Decls...)
+	f.Imports = append(f.Imports, spec)
+}
 
 // compFieldTypes: 组件名 → (Props 类型名, 字段名 → 字段类型)。
 // 字段类型来自 gox-core/widgets 的 *Props struct 定义：
@@ -36,6 +93,8 @@ var compFieldTypes = map[string]struct {
 	"Alert":       {"AlertProps", map[string]string{"title": "string", "message": "string", "tone": "string", "width": "string"}},
 	"Badge":       {"BadgeProps", map[string]string{"label": "string", "tone": "string", "dot": "bool"}},
 	"Button":      {"ButtonProps", map[string]string{"label": "string", "variant": "string", "width": "string", "height": "string", "icon": "string", "on-click": "handler"}},
+	// Children 是非 Signal 的子实例槽：旧 scene.Props 里是 func() any getter，迁移时取其 return 表达式。
+	"Card":        {"CardProps", map[string]string{"title": "string", "width": "string", "padding": "plain", "tone": "string", "children": "children"}},
 	"Divider":     {"DividerProps", map[string]string{"width": "string"}},
 	"EmptyState":  {"EmptyStateProps", map[string]string{"icon": "string", "title": "string", "description": "string", "width": "string"}},
 	"Heading":     {"HeadingProps", map[string]string{"value": "string", "level": "int", "tone": "string"}},
@@ -54,6 +113,7 @@ var allFields = map[string][]string{
 	"Alert":      {"title", "message", "tone", "width"},
 	"Badge":      {"label", "tone", "dot"},
 	"Button":     {"label", "variant", "width", "height", "icon", "on-click"},
+	"Card":       {"title", "width", "padding", "tone", "children"},
 	"Divider":    {"width"},
 	"EmptyState": {"icon", "title", "description", "width"},
 	"Heading":    {"value", "level", "tone"},
@@ -64,6 +124,21 @@ var allFields = map[string][]string{
 	"Tag":        {"label", "tone", "outline"},
 	"Terminal":   {"state", "height", "title"},
 	"Text":       {"value", "tone", "size", "weight", "align"},
+}
+
+// normalizeKey 把源码里的驼峰 key（onInput/onClick）归一化为映射表用的连字符
+// 形式（on-input/on-click）；已是连字符或全小写的原样返回。
+func normalizeKey(key string) string {
+	var b strings.Builder
+	for i, r := range key {
+		if r >= 'A' && r <= 'Z' && i > 0 {
+			b.WriteByte('-')
+			b.WriteByte(byte(r - 'A' + 'a'))
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 func goField(key string) string {
@@ -119,23 +194,42 @@ func unwrapFuncAny(fd *ast.FuncLit) (ast.Expr, bool) {
 // getterIdents 是当前函数内被赋值为 func() any 的局部变量名——它们本身就是
 // 动态 getter，需转成 Signal.Computed(func() T { return ident() })。
 func wrapValue(fset *token.FileSet, typ string, v ast.Expr, getterIdents map[string]bool) string {
+	// handler 是 scene.Handler：旧值 func() any { return scene.Handler(...) } 取其 return 表达式。
+	// plain 是非 Signal 的字面量字段（如 CardProps.Padding string），直接透传。
 	if typ == "handler" {
+		if fd, ok := v.(*ast.FuncLit); ok {
+			if inner, ok := unwrapFuncAny(fd); ok {
+				return exprText(fset, inner)
+			}
+		}
+		return exprText(fset, v)
+	}
+	if typ == "plain" {
+		return exprText(fset, v)
+	}
+	// children 是 *scene.Instance 子槽：旧 getter func() any { return EXPR } 取其 return 表达式。
+	if typ == "children" {
+		if fd, ok := v.(*ast.FuncLit); ok {
+			if inner, ok := unwrapFuncAny(fd); ok {
+				return exprText(fset, inner)
+			}
+		}
 		return exprText(fset, v)
 	}
 	src := exprText(fset, v)
 	if fd, ok := v.(*ast.FuncLit); ok {
 		if inner, ok := unwrapFuncAny(fd); ok {
-			return fmt.Sprintf("Signal.Computed(func() %s { return %s })", typ, exprText(fset, inner))
+			return fmt.Sprintf("%s.Computed(func() %s { return %s })", signalAlias, typ, exprText(fset, inner))
 		}
 	}
 	// 标识符指向一个 func() any getter 变量：any 需按字段类型断言
 	if id, ok := v.(*ast.Ident); ok && getterIdents[id.Name] {
 		if typ == "string" || typ == "int" || typ == "bool" {
-			return fmt.Sprintf("Signal.Computed(func() %s { return %s().(%s) })", typ, id.Name, typ)
+			return fmt.Sprintf("%s.Computed(func() %s { return %s().(%s) })", signalAlias, typ, id.Name, typ)
 		}
-		return fmt.Sprintf("Signal.Computed(func() %s { return %s() })", typ, id.Name)
+		return fmt.Sprintf("%s.Computed(func() %s { return %s() })", signalAlias, typ, id.Name)
 	}
-	return fmt.Sprintf("Signal.New(%s)", src)
+	return fmt.Sprintf("%s.New(%s)", signalAlias, src)
 }
 
 // zeroValue 按字段类型给出零值文本。
@@ -148,6 +242,8 @@ func zeroValue(typ string) string {
 	case "handler":
 		return "nil"
 	case "raw":
+		return "nil"
+	case "children":
 		return "nil"
 	default:
 		return `""`
@@ -198,6 +294,8 @@ func convertCall(fset *token.FileSet, call *ast.CallExpr, getterIdents map[strin
 		if !ok {
 			continue
 		}
+		// 源码用驼峰（onInput/onClick），映射表用连字符（on-input/on-click）；统一归一化。
+		key = normalizeKey(key)
 		ft, exists := meta.fields[key]
 		if !exists {
 			continue
@@ -209,11 +307,17 @@ func convertCall(fset *token.FileSet, call *ast.CallExpr, getterIdents map[strin
 	for _, key := range allFields[comp] {
 		v, ok := vals[key]
 		if !ok {
-			// 缺失字段补零值：handler/raw 直接零值，其余 Signal.New(零值)
-			if meta.fields[key] == "handler" || meta.fields[key] == "raw" {
-				v = zeroValue(meta.fields[key])
+			// 缺失字段补零值：非 Signal 字段（handler/raw/plain/children）直接零值，其余 Signal.New(零值)
+			ft := meta.fields[key]
+			if ft == "handler" || ft == "raw" || ft == "plain" || ft == "children" {
+				v = zeroValue(ft)
+				// CardProps.Padding 文档默认 16；旧 scene.Props 版本由组件兜底，
+				// 强类型实现直接用 props.Padding，缺失时须显式补默认值以维持布局。
+				if comp == "Card" && key == "padding" {
+					v = `"16"`
+				}
 			} else {
-				v = fmt.Sprintf("Signal.New(%s)", zeroValue(meta.fields[key]))
+				v = fmt.Sprintf("%s.New(%s)", signalAlias, zeroValue(ft))
 			}
 		}
 		parts = append(parts, goField(key)+": "+v)
@@ -259,16 +363,20 @@ func gettersIn(fset *token.FileSet, body *ast.BlockStmt) map[string]bool {
 	return out
 }
 
-func migrateFile(path string) error {
+// migrateOnce 执行一轮迁移，返回本轮替换数。
+func migrateOnce(path string) (int, error) {
 	src, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, path, src, parser.ParseComments)
 	if err != nil {
-		return fmt.Errorf("parse %s: %w", path, err)
+		return 0, fmt.Errorf("parse %s: %w", path, err)
 	}
+	signalAlias = "Signal"
+	needSignalImport = false
+	signalAlias = detectSignalAlias(f)
 
 	// 每个函数体的 getter 变量集合。key 为函数体左花括号偏移，value 为函数名集合，
 	// 并记录函数体范围以便按调用点归属。
@@ -332,12 +440,15 @@ func migrateFile(path string) error {
 		}
 		if text, ok := convertCall(fset, call, gettersAt(call)); ok {
 			repls = append(repls, repl{call, text})
-			return false // 不再深入已迁移调用的内部
+			// 不深入已迁移调用内部：替换按 offset 从后往前做，嵌套调用若同时
+			// 收集会区间重叠。外层 Card 迁移后，其 children 内的嵌套调用在下一轮
+			// （migrateFile 循环到收敛）再处理。
+			return false
 		}
 		return true
 	})
 	if len(repls) == 0 {
-		return nil
+		return 0, nil
 	}
 
 	out := string(src)
@@ -359,16 +470,39 @@ func migrateFile(path string) error {
 	fset2 := token.NewFileSet()
 	f2, err := parser.ParseFile(fset2, path, out, parser.ParseComments)
 	if err != nil {
-		return fmt.Errorf("migrated %s invalid Go: %w", path, err)
+		return 0, fmt.Errorf("migrated %s invalid Go: %w", path, err)
+	}
+	// 原文件未 import signal 但迁移生成了 Signal.*：补 import 再格式化。
+	if needSignalImport {
+		addSignalImport(f2)
 	}
 	var b strings.Builder
 	if err := format.Node(&b, fset2, f2); err != nil {
-		return err
+		return 0, err
 	}
 	if err := os.WriteFile(path, []byte(b.String()), 0644); err != nil {
-		return err
+		return 0, err
 	}
-	fmt.Printf("  迁移 %s: %d 处\n", path, len(repls))
+	return len(repls), nil
+}
+
+// migrateFile 反复迁移直到收敛：外层组件（如 Card）迁移后，其 children 内
+// 嵌套的组件调用（Progress/Input 等）会在下一轮暴露并被迁移。
+func migrateFile(path string) error {
+	total := 0
+	for {
+		n, err := migrateOnce(path)
+		if err != nil {
+			return err
+		}
+		total += n
+		if n == 0 {
+			break
+		}
+	}
+	if total > 0 {
+		fmt.Printf("  迁移 %s: %d 处\n", path, total)
+	}
 	return nil
 }
 

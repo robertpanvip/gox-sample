@@ -13,6 +13,7 @@ import (
 	rb "github.com/gox-projects/gox-backend/rust/go"
 	app "github.com/robertpanvip/gox-core/runtime/app"
 	scene "github.com/robertpanvip/gox-core/runtime/scene"
+	Signal "github.com/robertpanvip/gox-core/runtime/signal"
 	widgets "github.com/robertpanvip/gox-core/widgets"
 )
 
@@ -53,7 +54,7 @@ func main() {
 						"offset":    "8",
 						"width":     "180",
 						"trigger": func() any {
-							return widgets.Button(scene.Props{"label": "选择项 ▾", "variant": "primary"})
+							return widgets.Button(widgets.ButtonProps{Label: Signal.New("选择项 ▾"), Variant: Signal.New("primary"), Width: Signal.New(""), Height: Signal.New(""), Icon: Signal.New(""), OnClick: nil})
 						},
 						"content": func() any {
 							return widgets.Col(scene.Props{

@@ -16,6 +16,7 @@ import (
 	rb "github.com/gox-projects/gox-backend/rust/go"
 	app "github.com/robertpanvip/gox-core/runtime/app"
 	scene "github.com/robertpanvip/gox-core/runtime/scene"
+	Signal "github.com/robertpanvip/gox-core/runtime/signal"
 	"github.com/robertpanvip/gox-core/showcase"
 	widgets "github.com/robertpanvip/gox-core/widgets"
 )
@@ -55,9 +56,7 @@ func group(title string, w string, kids ...*scene.Instance) *scene.Instance {
 }
 
 func label(s string, size string, tone string) *scene.Instance {
-	return widgets.Text(scene.Props{
-		"value": func() any { return s }, "size": size, "tone": tone,
-	})
+	return widgets.Text(widgets.TextProps{Value: Signal.Computed(func() string { return s }), Tone: Signal.New(tone), Size: Signal.New(size), Weight: Signal.New(""), Align: Signal.New("")})
 }
 
 func sectionTitle(s string) *scene.Instance {
@@ -66,10 +65,7 @@ func sectionTitle(s string) *scene.Instance {
 
 // sectionTitleIcon 分区标题：可选前置矢量图标，复用预制图标系统。
 func sectionTitleIcon(s, iconName string) *scene.Instance {
-	txt := widgets.Text(scene.Props{
-		"value": func() any { return s }, "size": widgets.FontHeadline,
-		"weight": "bold", "tone": "text",
-	})
+	txt := widgets.Text(widgets.TextProps{Value: Signal.Computed(func() string { return s }), Tone: Signal.New("text"), Size: Signal.New(widgets.FontHeadline), Weight: Signal.New("bold"), Align: Signal.New("")})
 	if iconName == "" {
 		return txt
 	}
@@ -106,9 +102,7 @@ func iconGallery(w string) *scene.Instance {
 				"children": func() any {
 					return toAny(
 						widgets.Icon(scene.Props{"name": n, "size": 22, "tone": "primary"}),
-						widgets.Text(scene.Props{
-							"value": func() any { return n }, "size": widgets.FontFootnote, "tone": "muted",
-						}),
+						widgets.Text(widgets.TextProps{Value: Signal.Computed(func() string { return n }), Tone: Signal.New("muted"), Size: Signal.New(widgets.FontFootnote), Weight: Signal.New(""), Align: Signal.New("")}),
 					)
 				},
 			}))

@@ -211,17 +211,13 @@ func buildTree() any {
 										"hint":  "我们不会公开你的邮箱",
 										"error": func() any { return "邮箱格式不正确" },
 										"children": func() any {
-											return widgets.Input(scene.Props{
-												"value": func() any { return "demo@gox.dev" }, "width": "260",
-											})
+											return widgets.Input(widgets.InputProps{Id: signal.New(""), Value: signal.Computed(func() string { return "demo@gox.dev" }), Placeholder: signal.New(""), Width: signal.New("260"), Tone: signal.New(""), Icon: signal.New(""), OnInput: nil})
 										},
 									}),
 									widgets.FormItem(scene.Props{
 										"label": "昵称", "name": "nick",
 										"children": func() any {
-											return widgets.Input(scene.Props{
-												"value": func() any { return "Gox 用户" }, "width": "260",
-											})
+											return widgets.Input(widgets.InputProps{Id: signal.New(""), Value: signal.Computed(func() string { return "Gox 用户" }), Placeholder: signal.New(""), Width: signal.New("260"), Tone: signal.New(""), Icon: signal.New(""), OnInput: nil})
 										},
 									}),
 								}
@@ -294,14 +290,8 @@ func buildTree() any {
 					"width": "560", "gap": "10", "align-items": "center",
 					"children": func() any {
 						return []any{
-							widgets.Button(scene.Props{
-								"label": "深色", "variant": "secondary", "width": "80",
-								"onClick": scene.Handler(func(scene.EventContext) { widgets.SetTheme(widgets.DarkTheme) }),
-							}),
-							widgets.Button(scene.Props{
-								"label": "浅色", "variant": "secondary", "width": "80",
-								"onClick": scene.Handler(func(scene.EventContext) { widgets.SetTheme(widgets.LightTheme) }),
-							}),
+							widgets.Button(widgets.ButtonProps{Label: signal.New("深色"), Variant: signal.New("secondary"), Width: signal.New("80"), Height: signal.New(""), Icon: signal.New(""), OnClick: scene.Handler(func(scene.EventContext) { widgets.SetTheme(widgets.DarkTheme) })}),
+							widgets.Button(widgets.ButtonProps{Label: signal.New("浅色"), Variant: signal.New("secondary"), Width: signal.New("80"), Height: signal.New(""), Icon: signal.New(""), OnClick: scene.Handler(func(scene.EventContext) { widgets.SetTheme(widgets.LightTheme) })}),
 							// 当前主题名：dynChild 读 Context，切换后自动重绘。
 							scene.Render(scene.Template{Ops: []scene.Op{
 								{Code: scene.OpElem, Arg: "span"},
