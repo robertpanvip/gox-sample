@@ -44,8 +44,7 @@ type ideBridge struct {
 	splitStartW int
 	splitStartH int
 
-	// 编辑器拖拽选区状态
-	dragging bool
+	// 拖拽选区状态由 ConnectedEditor 内部维护，app 不再持有 dragging。
 
 	// 双击/三击模拟（V2 无 dblclick 事件：400ms 内同点位连续按下计数）
 	clickTime  time.Time
@@ -92,24 +91,14 @@ func (b *ideBridge) dispatch(ev rb.InputEvent) {
 			b.applyEditorCommand(ev, cmd)
 		} else {
 			switch ev.Kind {
-			case "pointer_move":
-				if b.dragging {
-					b.ed.OnEvent(widgets.EditorCommand{
-						Kind:   widgets.EditorCmdPointer,
-						X:      float64(ev.X),
-						Y:      float64(ev.Y),
-						Detail: 1,
-						Shift:  true,
-					})
-				}
-			case "pointer_up":
-				b.dragging = false
 			case "click":
 				b.onClick(ev)
 			case "wheel":
 				// winit 约定 y 正=向上滚，取负转"向下为正行数"。
 				ui.EditorScrollLines(-float64(ev.Y) * 3)
 			}
+			// pointer_down/move/up 已由 ToEditorCommand 转成编辑器命令，
+			// 拖拽状态机（起锚/扩展/复位）全部由 ConnectedEditor 内部维护。
 		}
 	}
 	// 离散交互事件处理完毕：把本轮 signal 变化预约的帧当场同步提交，
@@ -197,23 +186,15 @@ func (b *ideBridge) handleSplitter(ev rb.InputEvent) bool {
 }
 
 // applyEditorCommand 处理编辑器命令：多击计数、拖拽标志在这里补，
-// 命中定位/选词选行/文本编辑/光标移动全交给 ConnectedEditor。
+// 命中定位/选词选行/文本编辑/光标移动/拖拽状态机全交给 ConnectedEditor。
+// app 只补多击计数（winit 无原生双击）；Shift 由 ToEditorCommand 透传给 core。
 func (b *ideBridge) applyEditorCommand(ev rb.InputEvent, cmd widgets.EditorCommand) {
-	switch cmd.Kind {
-	case widgets.EditorCmdPointer:
+	if cmd.Kind == widgets.EditorCmdPointer {
 		b.updateClickCount(ev)
 		cmd.Detail = b.clickCount
-		if b.clickCount == 1 && isLeft(ev) {
-			b.dragging = true
-		}
-		if hasMod(ev, "shift") {
-			cmd.Kind = widgets.EditorCmdPointerSel
-		}
-	case widgets.EditorCmdPointerSel:
-		// pointer_move 拖拽：已是扩展选区命令。
 	}
 	b.ed.OnEvent(cmd)
-	if cmd.Kind == widgets.EditorCmdPointer || cmd.Kind == widgets.EditorCmdPointerSel {
+	if cmd.Kind == widgets.EditorCmdPointer {
 		ui.EditorFocus()
 	}
 }
