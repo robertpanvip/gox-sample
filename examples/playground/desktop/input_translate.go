@@ -19,9 +19,10 @@ import (
 	"time"
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
-	"github.com/robertpanvip/gox-playground/ui"
 	app "github.com/robertpanvip/gox-core/runtime/app"
 	scene "github.com/robertpanvip/gox-core/runtime/scene"
+	"github.com/robertpanvip/gox-core/widgets"
+	"github.com/robertpanvip/gox-playground/ui"
 
 	"math"
 )
@@ -86,17 +87,32 @@ func (b *inputBridge) editorHit(px, py float32) (int, int, bool) {
 	return 0, 0, false
 }
 
-// dispatch 是 SetDispatcher 的入口：按 kind 分发到对应翻译路径。
+// applyTextCommand 把 Rust 事件翻译成中立命令，交给 gox-core 通用适配器执行。
+// 编辑语义（整串落地/组字/退格/快捷键/剪贴板）只此一份，与 demo 单行 Input 共用；
+// 桌面翻译层只负责构造 EditorState target + 注入平台能力，不再手写逐字符逻辑。
+func (b *inputBridge) applyTextCommand(ev rb.InputEvent) bool {
+	cmd, ok := rb.ToTextCommand(ev)
+	if !ok {
+		return false
+	}
+	env := widgets.TextCommandEnv{
+		ClipboardGet: rb.ClipboardGet,
+		ClipboardSet: func(s string) { rb.ClipboardSet(s) },
+		// Escape 是 UI 命令：桌面端保留关窗语义由应用层决定，这里先取消组字/选区。
+		Escape: func() { ui.EditorClearPreedit(); ui.EditorClearSelection() },
+	}
+	return widgets.ApplyTextCommand(ui.Ed(), cmd, env)
+}
+
+// dispatch 是 SetDispatcher 的入口：文本命令优先交给通用适配器，
+// 其余（光标移动/换行/命中/滚动）走编辑器特有的翻译路径。
 func (b *inputBridge) dispatch(ev rb.InputEvent) {
+	if b.applyTextCommand(ev) {
+		return
+	}
 	switch ev.Kind {
 	case "key":
 		b.onKey(ev)
-	case "ime_commit":
-		b.onChar(ev.Text)
-	case "ime_preedit":
-		// 组字态：未上屏的拼音/候选串交给自绘 editor 在光标处叠加显示，
-		// 不进文档 buffer；commit 经 onChar -> EditorInsert 统一落库并清预览。
-		ui.EditorSetPreedit(ev.Text)
 	case "pointer_down":
 		b.onPointerDown(ev)
 	case "pointer_move":
@@ -108,7 +124,7 @@ func (b *inputBridge) dispatch(ev rb.InputEvent) {
 	case "click":
 		b.onClick(ev)
 	default:
-		// backspace / focus / ime_enabled：编辑器命令走 key 翻译，忽略。
+		// focus / ime_enabled 等：非编辑命令忽略。
 	}
 }
 
@@ -122,6 +138,9 @@ func (b *inputBridge) onKey(ev rb.InputEvent) {
 		// Escape 已由 Rust 端关窗（el.exit），翻译层无操作。
 		return
 	}
+	// 文本编辑命令（Ctrl+A/C/V/X/Z/Y、Backspace、Delete、Escape）已由 Rust 归一为
+	// key_command 并在 applyTextCommand 里统一处理；这里只保留编辑器特有的光标移动
+	// 与换行等平台按键（通用适配器不覆盖这些几何/运行命令）。
 	switch key {
 	case "Enter", "NumpadEnter":
 		if ctrl {
@@ -129,49 +148,6 @@ func (b *inputBridge) onKey(ev rb.InputEvent) {
 			return
 		}
 		ui.EditorNewline()
-	case "KeyZ", "z":
-		if ctrl {
-			if shift {
-				ui.EditorRedo()
-			} else {
-				ui.EditorUndo()
-			}
-			return
-		}
-	case "KeyY", "y":
-		if ctrl {
-			ui.EditorRedo()
-			return
-		}
-	case "KeyA", "a":
-		if ctrl {
-			ui.EditorSelectAll()
-			return
-		}
-	case "KeyC", "c":
-		if ctrl {
-			if sel := ui.EditorSelectedText(); sel != "" {
-				rb.ClipboardSet(sel)
-			}
-			return
-		}
-	case "KeyX", "x":
-		if ctrl {
-			if sel := ui.EditorSelectedText(); sel != "" {
-				rb.ClipboardSet(sel)
-				ui.EditorDeleteSelection()
-			}
-			return
-		}
-	case "KeyV", "v":
-		if ctrl {
-			if s := rb.ClipboardGet(); s != "" {
-				ui.EditorPaste(s)
-			}
-			return
-		}
-	case "Backspace":
-		ui.EditorBackspace()
 	case "ArrowUp":
 		ui.EditorMoveEx(-1, 0, shift)
 	case "ArrowDown":
@@ -192,15 +168,7 @@ func (b *inputBridge) onKey(ev rb.InputEvent) {
 		ui.EditorKeyHome(shift)
 	case "End":
 		ui.EditorKeyEnd(shift)
-	case "Delete":
-		ui.EditorDeleteForward()
 	}
-}
-
-// onChar：可打印字符（含中文，Rust 端字符/IME 统一回传）→ GX 编辑器。
-// Rust 端已过滤控制字符，这里不再重复过滤。
-func (b *inputBridge) onChar(text string) {
-	ui.EditorInsert(text)
 }
 
 // onPointerDown：编辑器选区交互——定点 / Shift 扩展 / 双击选词 / 三击选行 /

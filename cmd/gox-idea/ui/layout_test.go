@@ -30,7 +30,7 @@ func TestLayoutProjectWidthClamp(t *testing.T) {
 	}
 	for _, c := range cases {
 		SetLayoutProjectW(c.in)
-		if got := LayoutProjectW(); got != c.want {
+		if got := layoutProjectW(); got != c.want {
 			t.Errorf("SetLayoutProjectW(%d): got %d, want %d", c.in, got, c.want)
 		}
 	}
@@ -47,7 +47,7 @@ func TestLayoutTerminalHeightClamp(t *testing.T) {
 	}
 	for _, c := range cases {
 		SetLayoutTerminalH(c.in)
-		if got := LayoutTerminalH(); got != c.want {
+		if got := layoutTerminalH(); got != c.want {
 			t.Errorf("SetLayoutTerminalH(%d): got %d, want %d", c.in, got, c.want)
 		}
 	}
@@ -108,11 +108,11 @@ func TestEditorAreaShrinksAsTerminalGrows(t *testing.T) {
 
 func TestSplitDraggingToggle(t *testing.T) {
 	SetSplitDragging(true)
-	if !LayoutSplitActive() {
+	if !layoutSplitActive() {
 		t.Error("SetSplitDragging(true) 未置位")
 	}
 	SetSplitDragging(false)
-	if LayoutSplitActive() {
+	if layoutSplitActive() {
 		t.Error("SetSplitDragging(false) 未清除")
 	}
 }

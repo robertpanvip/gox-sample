@@ -104,7 +104,7 @@ func TestDiskProjectOpenFile(t *testing.T) {
 		if got := EditorText(); got != want {
 			t.Fatalf("点击真实文件后编辑器内容=%q, want %q", got, want)
 		}
-		if got := ProjectFileSelected(); got != target {
+		if got := projectFileSelected(); got != target {
 			t.Fatalf("选中文件=%q, want %q", got, target)
 		}
 	})

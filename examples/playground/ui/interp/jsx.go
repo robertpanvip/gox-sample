@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/robertpanvip/gox-core/pkg/compiler"
+	"github.com/robertpanvip/gox-core/pkg/syntaxapi"
 	scene "github.com/robertpanvip/gox-core/runtime/scene"
 )
 
@@ -325,7 +325,7 @@ func (b *jsxBuilder) buildFor(node *jsxNodeRT) {
 	if itemName == "" { itemName = "item" }
 	jsxRaw := ""
 	for !ls.eof() {
-		if ls.cur().Kind == compiler.JSX { jsxRaw = ls.cur().Text; break }
+		if ls.cur().Kind == syntaxapi.JSX { jsxRaw = ls.cur().Text; break }
 		ls.next()
 	}
 	if jsxRaw == "" {

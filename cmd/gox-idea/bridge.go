@@ -18,8 +18,9 @@ import (
 	"time"
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
-	"github.com/robertpanvip/gox-idea/ui"
 	scene "github.com/robertpanvip/gox-core/runtime/scene"
+	"github.com/robertpanvip/gox-core/widgets"
+	"github.com/robertpanvip/gox-idea/ui"
 )
 
 // gxAppIface 是 bridge 依赖的应用窄接口（*app.App 满足）。
@@ -60,28 +61,42 @@ type ideBridge struct {
 	devReloadTimer *time.Timer
 }
 
+// applyTextCommand 把 Rust 事件翻译成中立命令，交给 gox-core 通用适配器执行。
+// 编辑语义（中文整串落地/组字/退格/快捷键/剪贴板/撤销重做）只此一份，
+// 与 demo 单行 Input、playground 多行 Editor 共用；本层只构造 target + 注入平台能力。
+func (b *ideBridge) applyTextCommand(ev rb.InputEvent) bool {
+	cmd, ok := rb.ToTextCommand(ev)
+	if !ok {
+		return false
+	}
+	env := widgets.TextCommandEnv{
+		ClipboardGet: rb.ClipboardGet,
+		ClipboardSet: func(s string) { rb.ClipboardSet(s) },
+		Escape:       func() { ui.Ed().ClearPreedit(); ui.Ed().ClearSelection() },
+	}
+	return widgets.ApplyTextCommand(ui.Ed(), cmd, env)
+}
+
 // dispatch 实现 rb.Window.SetDispatcher 的回调签名，在 Host 事件泵内同步调用。
 func (b *ideBridge) dispatch(ev rb.InputEvent) {
-	switch ev.Kind {
-	case "pointer_down":
-		b.onPointerDown(ev)
-	case "pointer_move":
-		b.onPointerMove(ev)
-	case "pointer_up":
-		b.onPointerUp(ev)
-	case "click":
-		b.onClick(ev)
-	case "wheel":
-		// winit 约定 y 正=向上滚（Rust 侧原样透传），取负转"向下为正行数"，
-		// 与旧 GLFW 装配层 -yoff*3 同源。容器滚动已由渲染端自治路由，
-		// 到这里的是编辑器区/无容器兜底。
-		ui.EditorScrollLines(-float64(ev.Y) * 3)
-	case "key":
-		b.onKey(ev)
-	case "ime_commit":
-		b.onIMECommit(ev)
-	case "backspace":
-		ui.EditorBackspace()
+	// 文本编辑命令优先交给通用适配器；命中/滚动/光标移动等非文本事件走下方分派。
+	// 注意：不能在此提前 return——下方还有 FlushInteractive 与 DEV 热更新要执行。
+	if !b.applyTextCommand(ev) {
+		switch ev.Kind {
+		case "pointer_down":
+			b.onPointerDown(ev)
+		case "pointer_move":
+			b.onPointerMove(ev)
+		case "pointer_up":
+			b.onPointerUp(ev)
+		case "click":
+			b.onClick(ev)
+		case "wheel":
+			// winit 约定 y 正=向上滚（Rust 侧原样透传），取负转"向下为正行数"。
+			ui.EditorScrollLines(-float64(ev.Y) * 3)
+		case "key":
+			b.onKey(ev)
+		}
 	}
 	// 离散交互事件处理完毕：把本轮 signal 变化预约的帧当场同步提交，
 	// 与 Rust 端 active/hover 的 request_redraw 汇入同一轮 RedrawRequested，
@@ -333,45 +348,14 @@ func (b *ideBridge) onKey(ev rb.InputEvent) {
 		key = "down"
 	}
 
-	if ctrl {
-		switch key {
-		case "enter":
-			ui.TriggerRun()
-			return
-		case "z":
-			if shift {
-				ui.EditorRedo()
-			} else {
-				ui.EditorUndo()
-			}
-			return
-		case "y":
-			ui.EditorRedo()
-			return
-		case "a":
-			ui.EditorSelectAll()
-			return
-		case "c":
-			if sel := ui.EditorSelectedText(); sel != "" {
-				rb.ClipboardSet(sel)
-			}
-			return
-		case "x":
-			if sel := ui.EditorSelectedText(); sel != "" {
-				rb.ClipboardSet(sel)
-				ui.EditorDeleteSelection()
-			}
-			return
-		case "v":
-			if s := rb.ClipboardGet(); s != "" {
-				ui.EditorPaste(s)
-			}
-			return
-		}
+	// 文本编辑命令（Ctrl+A/C/X/V/Z/Y、Backspace、Delete、Escape）已由 Rust 归一为
+	// key_command 并在 applyTextCommand 里统一处理；Ctrl+Enter(运行)、Tab、方向键、
+	// Home/End、Enter(换行) 仍走原始 key，属于应用/几何命令，在此保留。
+	if ctrl && key == "enter" {
+		ui.TriggerRun()
+		return
 	}
 
-	// Backspace/Delete/Tab 在 winit 里是 Named 变体名（首字母大写），
-	// strings.ToLower 后统一为小写，与上面的方向键归一化共用 key。
 	switch key {
 	case "up":
 		ui.EditorMoveEx(-1, 0, shift)
@@ -395,30 +379,8 @@ func (b *ideBridge) onKey(ev rb.InputEvent) {
 		ui.EditorKeyEnd(shift)
 	case "enter":
 		ui.EditorNewline()
-	case "backspace":
-		ui.EditorBackspace()
-	case "delete":
-		ui.EditorDeleteForward()
 	case "tab":
 		ui.EditorInsert("\t")
-	}
-}
-
-// onIMECommit 可打印字符（含 CJK）插入编辑器；过滤控制字符（\t 保留，
-// Tab 缩进是既有行为），与旧 CharCallback 同规则。Ctrl/Alt 组合键的字符
-// 不插入——它们是快捷键（Ctrl+A/C/V/X 已在 onKey 消费），字符回放会破坏
-// 选区语义（如 Ctrl+A 全选后 ime 'a' 又把选区替换成单字符）。
-func (b *ideBridge) onIMECommit(ev rb.InputEvent) {
-	if hasMod(ev, "ctrl") || hasMod(ev, "alt") || hasMod(ev, "super") {
-		return
-	}
-	for _, ch := range ev.Text {
-		if (ch < 0x20 && ch != '\t') || ch == 0x7f {
-			continue
-		}
-		inputLogf("ime %q before: %s", ch, ui.EditorStatus())
-		ui.EditorInsert(string(ch))
-		inputLogf("ime %q after:  %s", ch, ui.EditorStatus())
 	}
 }
 

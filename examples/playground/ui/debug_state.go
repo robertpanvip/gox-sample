@@ -28,7 +28,7 @@ type DebugSnapshot struct {
 // 调用方必须保证在 UI 线程（glWindow.Post）调用，避免与编辑器编辑并发。
 func DebugStateJSON() []byte {
 	s := DebugSnapshot{
-		LightTheme:   LightTheme(),
+		LightTheme:   lightTheme(),
 		EditorText:   EditorText(),
 		EditorLine:   EditorLine(),
 		EditorCol:    EditorCol(),

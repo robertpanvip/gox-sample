@@ -85,7 +85,7 @@ func TestToggleGroupCollapseExpand(t *testing.T) {
 	resetProjectState(t)
 
 	toggleGroup("基础")
-	if containsStr(ProjectExpanded(), "基础") {
+	if containsStr(projectExpanded(), "基础") {
 		t.Fatal("切换后「基础」仍为展开")
 	}
 	if got := len(projectRows()); got != 14 { // 3 目录 + (15-4) 文件
@@ -113,7 +113,7 @@ func TestOnProjectRowClickFile(t *testing.T) {
 	if got := SampleIndex(); got != 7 {
 		t.Fatalf("点击文件后示例索引=%d, want 7", got)
 	}
-	if got := ProjectDirSelected(); got != "" {
+	if got := projectDirSelected(); got != "" {
 		t.Fatalf("点击文件后目录选中=%q, want 空", got)
 	}
 }
@@ -121,10 +121,10 @@ func TestOnProjectRowClickFile(t *testing.T) {
 func TestOnProjectRowClickDir(t *testing.T) {
 	resetProjectState(t)
 	onProjectRowClick(ProjectNode{Label: "基础", Path: "dir:基础", IsDir: true, Sample: -1, Depth: 1, Expanded: true})
-	if got := ProjectDirSelected(); got != "dir:基础" {
+	if got := projectDirSelected(); got != "dir:基础" {
 		t.Fatalf("点击目录后选中=%q, want dir:基础", got)
 	}
-	if containsStr(ProjectExpanded(), "基础") {
+	if containsStr(projectExpanded(), "基础") {
 		t.Fatal("点击已展开目录应折叠")
 	}
 }

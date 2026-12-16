@@ -45,11 +45,11 @@ func DebugStateJSON() []byte {
 		tabs = []string{}
 	}
 	s := DebugSnapshot{
-		ProjectW:            LayoutProjectW(),
-		TerminalH:           LayoutTerminalH(),
-		SplitActive:         LayoutSplitActive(),
+		ProjectW:            layoutProjectW(),
+		TerminalH:           layoutTerminalH(),
+		SplitActive:         layoutSplitActive(),
 		ProjectPanelVisible: projectPanelVisible(),
-		LightTheme:          LightTheme(),
+		LightTheme:          lightTheme(),
 		Menu:                MenuName(),
 		BottomTab:           BottomTab(),
 		ActiveTab:           ActiveTabName(),

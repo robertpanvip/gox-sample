@@ -5,21 +5,21 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/robertpanvip/gox-core/pkg/compiler"
+	"github.com/robertpanvip/gox-core/pkg/syntaxapi"
 	"github.com/robertpanvip/gox-core/runtime/signal"
 )
 
 // stream 是过滤掉空白/注释后的 token 流，带位置回溯。
 type stream struct {
-	toks []compiler.Token
+	toks []syntaxapi.Token
 	i    int
 }
 
 func newStream(src string) *stream {
-	raw := compiler.New(src).AllTokens()
-	out := make([]compiler.Token, 0, len(raw))
+	raw := syntaxapi.New(src).AllTokens()
+	out := make([]syntaxapi.Token, 0, len(raw))
 	for _, t := range raw {
-		if t.Kind == compiler.Space || t.Kind == compiler.Newline || t.Kind == compiler.Comment {
+		if t.Kind == syntaxapi.Space || t.Kind == syntaxapi.Newline || t.Kind == syntaxapi.Comment {
 			continue
 		}
 		out = append(out, t)
@@ -27,12 +27,12 @@ func newStream(src string) *stream {
 	return &stream{toks: out}
 }
 
-func (s *stream) cur() compiler.Token {
-	if s.i >= len(s.toks) { return compiler.Token{Kind: compiler.EOF} }
+func (s *stream) cur() syntaxapi.Token {
+	if s.i >= len(s.toks) { return syntaxapi.Token{Kind: syntaxapi.EOF} }
 	return s.toks[s.i]
 }
-func (s *stream) at(text string) bool { return s.cur().Text == text && s.cur().Kind != compiler.EOF }
-func (s *stream) next() compiler.Token {
+func (s *stream) at(text string) bool { return s.cur().Text == text && s.cur().Kind != syntaxapi.EOF }
+func (s *stream) next() syntaxapi.Token {
 	t := s.cur()
 	if s.i < len(s.toks) { s.i++ }
 	return t
@@ -41,7 +41,7 @@ func (s *stream) eat(text string) bool {
 	if s.at(text) { s.i++; return true }
 	return false
 }
-func (s *stream) eof() bool { return s.cur().Kind == compiler.EOF }
+func (s *stream) eof() bool { return s.cur().Kind == syntaxapi.EOF }
 
 // ---- 表达式 AST ----
 
@@ -330,16 +330,16 @@ func parseExpr(s *stream, minPrec int) Expr {
 func parsePrefix(s *stream) Expr {
 	t := s.next()
 	switch t.Kind {
-	case compiler.Number:
+	case syntaxapi.Number:
 		if strings.Contains(t.Text, ".") {
 			f, _ := strconv.ParseFloat(t.Text, 64); return litExpr{f}
 		}
 		n, _ := strconv.Atoi(t.Text); return litExpr{n}
-	case compiler.String:
+	case syntaxapi.String:
 		return litExpr{unquote(t.Text)}
-	case compiler.Template:
+	case syntaxapi.Template:
 		return parseTemplate(t.Text)
-	case compiler.JSX:
+	case syntaxapi.JSX:
 		return jsxExpr{raw: t.Text}
 	}
 	switch t.Text {
@@ -378,7 +378,7 @@ func parsePrefix(s *stream) Expr {
 		return parseObjectLit(s)
 	}
 	// 标识符（可能带选择器/调用/索引链）
-	if t.Kind == compiler.Ident {
+	if t.Kind == syntaxapi.Ident {
 		return parsePostfix(s, identExpr{name: t.Text})
 	}
 	return litExpr{nil}

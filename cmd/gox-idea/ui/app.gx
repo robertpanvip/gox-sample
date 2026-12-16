@@ -28,7 +28,9 @@ pub func Ed() *widgets.EditorState { return editorState }
 // Editor 构造编辑器视图（替代原 ui.Editor()）。
 // 建树期先把视口高度对齐到当前布局（编辑区高 - 容器上下 padding 12），
 // 拖动水平分隔条后 widgets.Editor 的 viewH 信号驱动编辑器伸缩填满编辑区。
-func Editor() *scene.Instance {
+// editorView 构造编辑器视图。不能命名为 Editor——本地同名私有符号会污染
+// 编译器符号表，导致 widgets.Editor 被错误还原成 widgets.p_Editor。
+func editorView() *scene.Instance {
     editorState.SetViewportHeight(768 - 32 - 6 - 26 - layoutTerminalH - 12)
     return widgets.Editor(editorState)
 }
@@ -147,6 +149,9 @@ pub sig layoutTerminalH = 180
 pub sig layoutTerminalOpen = true
 pub sig layoutSplitActive = false // 分隔条拖拽进行中（高亮反馈）
 
+pub func LayoutProjectW() int    { return layoutProjectW }
+pub func LayoutTerminalH() int   { return layoutTerminalH }
+pub func LayoutSplitActive() bool { return layoutSplitActive }
 pub func SetLayoutProjectW(w int) {
     v := w
     if v < 160 { v = 160 }
@@ -332,7 +337,7 @@ const termOutFont = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
 // TerminalView 用 JSX 自绘终端面板：height 走 GX 响应式 style 属性，
 // 拖拽水平分隔条写 layoutTerminalH 即可实时改变高度（widgets.Terminal 内部
 // height 是静态 attr，无法响应信号，故这里不用该组件）。
-func TerminalView() *scene.Instance {
+pub func TerminalView() *scene.Instance {
     // WebStorm 底部工具窗口：无圆角卡片、无 Mac 红黄绿灯，贴紧分隔条的细标签头。
     return <div style={{ flexDirection: "column", gap: 0, overflow: "hidden" }}>
         <div
@@ -429,7 +434,7 @@ pub func loadSample(i int) {
         runningSig = false
     })
     // 标签化：示例文件同样进 tab 条（磁盘模式点文件走 onProjectRowClick）。
-    OpenTab(xs[i].name + ".gx", "", xs[i].source)
+    OpenTab(xs[i].Name + ".gx", "", xs[i].Source)
 }
 
 pub func nextSample() { loadSample(sampleIndex + 1) }
@@ -470,11 +475,11 @@ func paneShadow() string { return widgets.ShadowFloat }
 
 // 选中示例：Apple 强调色底 + 白字；未选中用控件底 + 主文字。
 func sampleRowBg(i int) string {
-    if i == SampleIndex() { return accentColor() }
+    if i == sampleIndex { return accentColor() }
     return widgets.UseToken("panelalt")()
 }
 func sampleRowFg(i int) string {
-    if i == SampleIndex() { return widgets.UseToken("onaccent")() }
+    if i == sampleIndex { return widgets.UseToken("onaccent")() }
     return textColor()
 }
 
@@ -496,16 +501,16 @@ func sampleRow(i int) *scene.Instance {
         }}
         onClick={() => loadSample(i)}
     >
-        {widgets.Text(scene.Props{"value": s.name, "size": widgets.FontBody, "weight": "bold", "tone": func() any { return sampleRowFg(i) }})}
-        <div style={{ color: groupColor(s.group), fontSize: widgets.FontFootnote }}>
-            {s.group + " · " + s.tag}
+        {widgets.Text(scene.Props{"value": s.Name, "size": widgets.FontBody, "weight": "bold", "tone": func() any { return sampleRowFg(i) }})}
+        <div style={{ color: groupColor(s.Group), fontSize: widgets.FontFootnote }}>
+            {s.Group + " · " + s.Tag}
         </div>
     </div>
 }
 
 func sampleList() *scene.Instance {
     return <div style={{ flexDirection: "column", gap: 4, height: 500, overflow: "auto" }}>
-        <For each={Indices(len(samples()))}>{(i int) => sampleRow(i())}</For>
+        <For each={Indices(len(samples()))}>{(i int) => sampleRow(i)}</For>
     </div>
 }
 
@@ -532,6 +537,11 @@ pub sig projectExpanded = []string{"基础", "响应式", "语言特性"}
 pub sig projectDirSelected = ""
 // 当前打开的真实文件路径（真实模式）；示例模式下为空。
 pub sig projectFileSelected = ""
+
+// 以下导出包装供跨包装配层与测试读写这些 pub sig（sig 本体生成为小写 signal）。
+pub func ProjectExpanded(v []string)    { Signal.batch(func() { projectExpanded = v }) }
+pub func ProjectDirSelected(v string)   { Signal.batch(func() { projectDirSelected = v }) }
+pub func SampleIndex() int              { return sampleIndex }
 
 // nodeExpandKey 返回节点的展开/折叠 key：示例模式用分组名（兼容既有语义），
 // 真实模式用绝对路径（唯一，避免同名目录冲突）。
@@ -595,7 +605,7 @@ func projectGroups() []string {
     out := []string{}
     xs := samples()
     for i := 0; i < len(xs); i = i + 1 {
-        g := xs[i].group
+        g := xs[i].Group
         if !containsStr(out, g) { out = append(out, g) }
     }
     return out
@@ -622,7 +632,7 @@ func locateCurrentFile() {
         }
     } else {
         for i := 0; i < len(nodes); i = i + 1 {
-            if nodes[i].sample == SampleIndex() { target = i }
+            if nodes[i].Sample == sampleIndex { target = i }
         }
     }
     if target < 0 { return }
@@ -705,7 +715,7 @@ func projectAllNodes() []projectNode {
         g := groups[gi]
         out = append(out, projectNode{label: g, path: "dir:" + g, isDir: true, sample: -1, depth: 1})
         for i := 0; i < len(xs); i = i + 1 {
-            if xs[i].group == g {
+            if xs[i].Group == g {
                 out = append(out, projectNode{label: sampleFile(i), path: "file:" + strconv.Itoa(i), sample: i, depth: 2, parent: g})
             }
         }
@@ -744,7 +754,7 @@ func scanDiskNodes(root string) []projectNode {
 
 func groupOfSample(i int) string {
     xs := samples()
-    if i >= 0 && i < len(xs) { return xs[i].group }
+    if i >= 0 && i < len(xs) { return xs[i].Group }
     return ""
 }
 
@@ -752,7 +762,7 @@ func groupOfSample(i int) string {
 func projectNodeVisible(n projectNode) bool {
     if !n.isDir {
         if projectRoot != "" { return containsStr(projectExpanded, n.parent) }
-        return containsStr(projectExpanded, groupOfSample(n.sample))
+        return containsStr(projectExpanded, groupOfSample(n.Sample))
     }
     return true
 }
@@ -778,7 +788,7 @@ func onProjectRowClick(n projectNode) {
             OpenTab(n.label, n.path, content)
         } else {
             projectFileSelected = ""
-            loadSample(n.sample)
+            loadSample(n.Sample)
         }
     })
 }
@@ -792,13 +802,13 @@ func projectRowBg(n projectNode) string {
         if projectFileSelected == n.path { return accentColor() }
         return panelBg()
     }
-    if n.sample == SampleIndex() { return accentColor() }
+    if n.Sample == sampleIndex { return accentColor() }
     return panelBg()
 }
 func projectRowFg(n projectNode) string {
     if !n.isDir {
         if projectRoot != "" { return textColor() }
-        if n.sample == SampleIndex() { return widgets.UseToken("onaccent")() }
+        if n.Sample == sampleIndex { return widgets.UseToken("onaccent")() }
     }
     return textColor()
 }
@@ -840,7 +850,7 @@ func projectRowIcon(n projectNode) *scene.Instance {
         return widgets.Icon(scene.Props{"name": "folder", "size": 16, "tone": "faint"})
     }
     // 选中行背景是 accent 蓝，图标用 onaccent 提亮，避免蓝图标配蓝底隐形。
-    if projectRoot == "" && n.sample == SampleIndex() {
+    if projectRoot == "" && n.Sample == sampleIndex {
         return widgets.Icon(scene.Props{"name": "doc", "size": 16, "tone": "onaccent"})
     }
     return widgets.Icon(scene.Props{"name": "doc", "size": 16, "tone": projectIconTone(n.label)})
@@ -917,7 +927,7 @@ func projectRow(n projectNode) *scene.Instance {
         }}
         onClick={() => onProjectRowClick(n)}
     >
-        <div style={{ width: strconv.Itoa((n.depth - 1) * 16), height: 23, flexShrink: 0 }}/>
+        <div style={{ width: strconv.Itoa((n.Depth - 1) * 16), height: 23, flexShrink: 0 }}/>
         {projectChevron(n)}{projectRowIcon(n)}{projectRowText(n)}
     </div>
 }
@@ -968,7 +978,7 @@ func projectPanel() *scene.Instance {
         <div
             style={{ flexGrow: 1, minHeight: 0, overflow: "auto", "scroll-top": strconv.Itoa(projectScrollTop) }}
         >
-            <For each={Indices(len(nodes))}>{(i int) => projectRow(nodes[i()])}</For>
+            <For each={Indices(len(nodes))}>{(i int) => projectRow(nodes[i])}</For>
         </div>
     </div>
 }
@@ -1216,23 +1226,23 @@ func editorTabBar() *scene.Instance {
 // activeTabName signal、tabs 列表不变时 For 不会重建 item，标签高亮会停留在
 // build 那一刻的状态（表现为「点了别的标签但旧的仍亮着」）。用 getter 传给
 // widgets.Text 与 Style，让 color/background 随 activeTabName 动态更新。
-func tabItem(name func() string) *scene.Instance {
+func tabItem(name string) *scene.Instance {
     tone := func() string {
-        if name() == activeTabName { return "text" }
+        if name == activeTabName { return "text" }
         return "muted"
     }
     bg := func() string {
-        if name() == activeTabName { return canvasBg() }
+        if name == activeTabName { return canvasBg() }
         return chromeBg()
     }
     return <div
-        onClick={() => SwitchTab(name())}
+        onClick={() => SwitchTab(name)}
         style={{ flexDirection: "row", alignItems: "center", gap: 8, height: 31, padding: "0 12", background: bg(), borderWidth: widgets.HairlineWidth, border: borderColor(), cursor: "pointer" }}
     >
         {widgets.Icon(scene.Props{"name": "doc", "size": 14, "tone": "blue"})}
-        {widgets.Text(scene.Props{"value": name(), "size": widgets.FontFootnote, "tone": func() any { return tone() }})}
+        {widgets.Text(scene.Props{"value": name, "size": widgets.FontFootnote, "tone": func() any { return tone() }})}
         <div
-            onClick={func() { CloseTab(name()) }}
+            onClick={func() { CloseTab(name) }}
             style={{ width: 16, height: 16, alignItems: "center", justifyContent: "center", cursor: "pointer", borderRadius: 8, hover: { background: widgets.UseToken("panelalt")() } }}
         >
             {widgets.Icon(scene.Props{"name": "close", "size": 12, "tone": "muted"})}
@@ -1340,14 +1350,14 @@ func editorAndTerminal() *scene.Instance {
         <div style={{ flexDirection: "column", gap: 0, height: editorAreaPx(), flexShrink: 0, overflow: "hidden", background: canvasBg() }}>
             <div style={{ flexDirection: "row", gap: 0, flexGrow: 1, minHeight: 0 }} if={splitOn}>
                 <div style={{ flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
-                    {Editor()}
+                    {editorView()}
                 </div>
                 <div style={{ width: 1, flexShrink: 0, background: borderColor() }}/>
                 <div style={{ flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
-                    {Editor()}
+                    {editorView()}
                 </div>
             </div>
-            < else>{Editor()}</>
+            < else>{editorView()}</>
         </div>
         <div
             class="gx-splitter-h"

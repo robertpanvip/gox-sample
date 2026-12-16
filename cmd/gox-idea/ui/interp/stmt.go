@@ -1,7 +1,7 @@
 package interp
 
 import (
-	"github.com/robertpanvip/gox-core/pkg/compiler"
+	"github.com/robertpanvip/gox-core/pkg/syntaxapi"
 )
 
 // Stmt 是语句 AST。
@@ -144,7 +144,7 @@ func parseTypeDecl(s *stream, p *Program) {
 			isSig := s.eat("sig")
 			fname := s.next().Text
 			if isSig { fields[fname] = true }
-			for !s.eof() && !s.at("}") && !s.at("\n") && s.cur().Kind != compiler.EOF {
+			for !s.eof() && !s.at("}") && !s.at("\n") && s.cur().Kind != syntaxapi.EOF {
 				if s.at("}") { break }
 				s.next()
 			}
@@ -233,7 +233,7 @@ func parseStmt(s *stream) Stmt {
 	}
 	// 赋值 or 表达式 / := 声明
 	save := s.i
-	if s.cur().Kind == compiler.Ident {
+	if s.cur().Kind == syntaxapi.Ident {
 		name := s.next().Text
 		if s.eat(":=") { return &varStmt{name: name, expr: parseExpr(s, 1)} }
 		if s.at("=") { s.next(); return &assignStmt{name: name, expr: parseExpr(s, 1)} }

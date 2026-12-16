@@ -23,8 +23,10 @@ var editorState = widgets.NewEditorState("")
 // Ed 暴露编辑器实例句柄（供需要直接访问 state 的装配层使用）。
 pub func Ed() *widgets.EditorState { return editorState }
 
-// Editor 构造编辑器视图（替代原 ui.Editor()）。
-func Editor() *scene.Instance { return widgets.Editor(editorState) }
+// editorView 构造编辑器视图（替代原 ui.Editor()）。
+// 注意：不能命名为 Editor——本地私有符号 Editor 会污染编译器符号表，
+// 导致 widgets.Editor 被错误还原成 widgets.p_Editor 而编译失败。
+func editorView() *scene.Instance { return widgets.Editor(editorState) }
 
 // Indices 生成 [0,n) 索引切片（<For> 逐行/逐项渲染用）。
 func Indices(n int) []int {
@@ -273,7 +275,7 @@ pub func loadSample(i int) {
     runErr = ""
     Signal.batch(func() {
         sampleIndex = i
-        EditorSetText(xs[i].source)
+        EditorSetText(xs[i].Source)
         EditorHome()
         EditorFocus()
         runningSig = false
@@ -318,11 +320,11 @@ func paneShadow() string { return widgets.ShadowFloat }
 
 // 选中示例：Apple 强调色底 + 白字；未选中用控件底 + 主文字。
 func sampleRowBg(i int) string {
-    if i == SampleIndex() { return accentColor() }
+    if i == sampleIndex { return accentColor() }
     return widgets.UseToken("panelalt")()
 }
 func sampleRowFg(i int) string {
-    if i == SampleIndex() { return widgets.UseToken("onaccent")() }
+    if i == sampleIndex { return widgets.UseToken("onaccent")() }
     return textColor()
 }
 
@@ -346,14 +348,14 @@ func sampleRow(i int) *scene.Instance {
         data-index={strconv.Itoa(i)}
         onClick={() => loadSample(i)}
     >
-        {widgets.Text(scene.Props{"value": s.name, "size": widgets.FontBody, "weight": "bold", "tone": func() any { return sampleRowFg(i) }})}
-        <div style={{ color: groupColor(s.group), fontSize: widgets.FontFootnote }}>{s.group + " · " + s.tag}</div>
+        {widgets.Text(scene.Props{"value": s.Name, "size": widgets.FontBody, "weight": "bold", "tone": func() any { return sampleRowFg(i) }})}
+        <div style={{ color: groupColor(s.Group), fontSize: widgets.FontFootnote }}>{s.Group + " · " + s.Tag}</div>
     </div>
 }
 
 func sampleList() *scene.Instance {
     return <div style={{ flexDirection: "column", gap: 4, height: 500, overflow: "auto" }}>
-        <For each={Indices(len(samples()))}>{(i int) => sampleRow(i())}</For>
+        <For each={Indices(len(samples()))}>{(i int) => sampleRow(i)}</For>
     </div>
 }
 
@@ -429,7 +431,7 @@ func diagModal() *scene.Instance {
         "content": diagModalContent,
         "actions": func() any {
             label := "一键复制诊断"
-            if DiagCopied() { label = "已复制 ✓" }
+            if diagCopied { label = "已复制 ✓" }
             return widgets.Button(scene.Props{
                 "label": label,
                 "variant": "primary",
@@ -487,7 +489,7 @@ pub func playgroundFull() *scene.Instance {
                 <div
                     style={{ background: panelBg(), padding: 12, borderRadius: widgets.RadiusCard, borderWidth: widgets.HairlineWidth, border: borderColor(), boxShadow: cardShadow() }}
                 >
-                    {Editor()}
+                    {editorView()}
                 </div>
             </div>
             {previewPane()}
@@ -509,7 +511,7 @@ func previewPane() *scene.Instance {
                 ⬤ 实时预览
             </div>
             {widgets.Text(scene.Props{
-                "value": func() any { return samples()[sampleIndex].name + " · " + samples()[sampleIndex].desc },
+                "value": func() any { return samples()[sampleIndex].Name + " · " + samples()[sampleIndex].Desc },
                 "size": widgets.FontFootnote, "tone": "muted",
             })}
         </div>
@@ -557,7 +559,7 @@ pub func playgroundCompact() *scene.Instance {
             >
                 {widgets.Text(scene.Props{"value": "示例  /  " + strconv.Itoa(n), "size": widgets.FontFootnote, "weight": "bold", "tone": "muted"})}
                 <div style={{ flexDirection: "column", gap: 4, flexGrow: 1, overflow: "auto" }} class="gx-sample-list">
-                    <For each={Indices(len(samples()))}>{(i int) => sampleRow(i())}</For>
+                    <For each={Indices(len(samples()))}>{(i int) => sampleRow(i)}</For>
                 </div>
             </div>
         </div>
@@ -565,7 +567,7 @@ pub func playgroundCompact() *scene.Instance {
             <div
                 style={{ background: panelBg(), padding: 8, borderRadius: widgets.RadiusCard, borderWidth: widgets.HairlineWidth, border: borderColor(), boxShadow: cardShadow(), flexGrow: 1, overflow: "hidden" }}
             >
-                {Editor()}
+                {editorView()}
             </div>
         </div>
         <div style={{ flexDirection: "column", gap: 4, padding: "6 12" }}>
@@ -651,7 +653,7 @@ func vkKey(label string, key string, w int) *scene.Instance {
 // vkRowCharRow 渲染一行字符键（For 内不做嵌套闭包实参）。
 func vkRowCharRow(chars []string, keyW int) *scene.Instance {
     return <div style={{ flexDirection: "row", gap: "4", justifyContent: "center" }} class="gx-vk-row">
-        <For each={chars}>{(c string) => vkKey(vkCharLabel(c()), c(), keyW)}</For>
+        <For each={chars}>{(c string) => vkKey(vkCharLabel(c), c, keyW)}</For>
     </div>
 }
 
@@ -670,7 +672,7 @@ pub func KeyboardBar() *scene.Instance {
         {vkRowCharRow(row2, keyW)}
         <div style={{ flexDirection: "row", gap: "4", justifyContent: "center" }} class="gx-vk-row">
             {vkKey("⇧", "shift", fnW)}
-            <For each={row3}>{(c string) => vkKey(vkCharLabel(c()), c(), keyW)}</For>
+            <For each={row3}>{(c string) => vkKey(vkCharLabel(c), c, keyW)}</For>
             {vkKey("⌫", "backspace", fnW)}
         </div>
         <div style={{ flexDirection: "row", gap: "4", justifyContent: "center" }} class="gx-vk-row">
