@@ -126,6 +126,14 @@ func main() {
 			fmt.Printf("[ev] kind=%q event=%q text=%q node=%q mods=%q x=%v y=%v\n", ev.Kind, ev.Event, ev.Text, ev.NodeID, ev.Mods, ev.X, ev.Y)
 		}
 
+		// Input 指针命中：字级命中（hit_node_id 反查实例 + char_index 精准定位）。
+		// 命中落到哪个输入框由渲染层回传的节点 id 决定，避免多输入框跨框错配。
+		if hit, ok := rb.ToInputHit(ev); ok {
+			if widgets.ApplyInputHit(app.Instance().Root(), hit) {
+				return
+			}
+		}
+
 		// 注：X11 下字符输入走 ime_commit（winit ReceivedCharacter），key 事件
 		// 同时携带字符（原始按键）——这里不消费 key 字符，避免与 ime_commit
 		// 双重输入（实测同字符会写两遍）。GPUI 无 IME 才需要 key 透传。
