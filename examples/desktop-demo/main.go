@@ -121,14 +121,17 @@ func main() {
 
 	// 输入接线：Rust 侧命中/IME 事件映射到预制 Input 的受控通道（装配层只翻译，
 	// 编辑逻辑零条件编译——与 Web 端同一组 widgets 命令）。
+	// 连击 tracker 维护 400ms 同点位累计，供 Input 双击选词/三击选行。
+	inputHit := rb.NewHitTranslator()
+
 	win.SetDispatcher(func(ev rb.InputEvent) {
 		if os.Getenv("GX_EVLOG") != "" {
 			fmt.Printf("[ev] kind=%q event=%q text=%q node=%q mods=%q x=%v y=%v\n", ev.Kind, ev.Event, ev.Text, ev.NodeID, ev.Mods, ev.X, ev.Y)
 		}
 
-		// Input 指针命中：字级命中（hit_node_id 反查实例 + char_index 精准定位）。
+		// Input 指针命中：字级命中（hit_node_id 反查实例 + char_index 精准定位）+ 连击选词/选行。
 		// 命中落到哪个输入框由渲染层回传的节点 id 决定，避免多输入框跨框错配。
-		if hit, ok := rb.ToInputHit(ev); ok {
+		if hit, ok := inputHit.ToInputHit(ev); ok {
 			if widgets.ApplyInputHit(app.Instance().Root(), hit) {
 				return
 			}

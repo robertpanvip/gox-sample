@@ -11,9 +11,7 @@
 package main
 
 import (
-	"strings"
 	"sync"
-	"time"
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
 	app "github.com/robertpanvip/gox-core/runtime/app"
@@ -28,11 +26,8 @@ type inputBridge struct {
 	app *app.App
 	ed  *widgets.ConnectedEditor
 	mu  sync.Mutex
-	// 多击计数（双击选词/三击选行）：400ms 内同点位连续按下。
-	clickTime  time.Time
-	clickX     float64
-	clickY     float64
-	clickCount int
+	// 连击计数（双击选词/三击选行）：与单行 Input 共用 backend HitTranslator。
+	hit *rb.HitTranslator
 }
 
 // newInputBridge 组装自接管编辑器：注入行盒来源（渲染端行盒）+ 平台能力（剪贴板），
@@ -45,14 +40,15 @@ func newInputBridge(app *app.App, win *rb.Window) *inputBridge {
 	}
 	ed := widgets.NewConnectedEditorWithState(ui.Ed(), rb.EditorLineBoxes(win), env)
 	ed.SetOnRun(ui.TriggerRun) // Ctrl+Enter 运行：应用回调，组件不碰
-	return &inputBridge{win: win, app: app, ed: ed}
+	return &inputBridge{win: win, app: app, ed: ed, hit: rb.NewHitTranslator()}
 }
 
 // dispatch 是 SetDispatcher 的入口：所有编辑器输入统一转成 EditorCommand
 // 喂给 ConnectedEditor；非编辑器事件（普通点击冒泡）单独处理。
 func (b *inputBridge) dispatch(ev rb.InputEvent) {
 	// 编辑器事件（文本/命中/导航/换行/运行）优先，一条命令一个入口。
-	if cmd, ok := rb.ToEditorCommand(ev); ok {
+	// 连击计数由共享 HitTranslator 在 ToEditorCommand 内统一计算（与单行 Input 同语义）。
+	if cmd, ok := b.hit.ToEditorCommand(ev); ok {
 		b.applyEditorCommand(ev, cmd)
 		return
 	}
@@ -69,40 +65,15 @@ func (b *inputBridge) dispatch(ev rb.InputEvent) {
 	}
 }
 
-// applyEditorCommand 处理编辑器命令：仅补多击计数（winit 无原生双击），
-// 其余（命中定位/选词选行/拖拽状态机/光标移动/文本编辑）全交给 ConnectedEditor。
-// Shift 标志由 ToEditorCommand 从 ev.Mods 透传，core 据此做 Shift+点击扩展选区。
+// applyEditorCommand 把编辑器命令交给 ConnectedEditor。
+// 命中定位/选词选行/拖拽状态机/光标移动/文本编辑全在 core；连击计数由
+// 共享 HitTranslator 在 dispatch 阶段写入 cmd.Detail；Shift 由 ToEditorCommand 透传。
 func (b *inputBridge) applyEditorCommand(ev rb.InputEvent, cmd widgets.EditorCommand) {
-	if cmd.Kind == widgets.EditorCmdPointer {
-		b.updateClickCount(ev)
-		cmd.Detail = b.clickCount
-	}
 	b.ed.OnEvent(cmd)
 	// 点击任意处聚焦编辑器（focus 是 editor.gx 里的 sig）。
 	if cmd.Kind == widgets.EditorCmdPointer {
 		ui.EditorFocus()
 	}
-}
-
-// updateClickCount 400ms 内同点位连续按下累加，模拟 dblclick/tripleclick。
-func (b *inputBridge) updateClickCount(ev rb.InputEvent) {
-	now := time.Now()
-	px, py := float64(ev.X), float64(ev.Y)
-	if !strings.Contains(ev.Mods, "shift") &&
-		now.Sub(b.clickTime) < 400*time.Millisecond &&
-		abs(px-b.clickX) < 6 && abs(py-b.clickY) < 6 {
-		b.clickCount++
-	} else {
-		b.clickCount = 1
-	}
-	b.clickTime, b.clickX, b.clickY = now, px, py
-}
-
-func abs(v float64) float64 {
-	if v < 0 {
-		return -v
-	}
-	return v
 }
 
 // onClick：Rust 端命中派发（带 NodeID 的 onClick）→ 冒泡到场景树。
