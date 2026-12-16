@@ -11,10 +11,10 @@ import (
 	"time"
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
-	"github.com/robertpanvip/gox-playground/ui"
-	"github.com/robertpanvip/gox-playground/ui/interp"
 	app "github.com/robertpanvip/gox-core/runtime/app"
 	"github.com/robertpanvip/gox-core/widgets"
+	"github.com/robertpanvip/gox-playground/ui"
+	"github.com/robertpanvip/gox-playground/ui/interp"
 )
 
 func main() {
@@ -33,8 +33,7 @@ func main() {
 
 	// rustbackend 专属扩展：SetDispatcher 接输入翻译层（V2 输入面：key 携带
 	// 键名与 mods、pointer 分 down/move/up、wheel 仅编辑器滚动回传）。
-	bridge := &inputBridge{app: app}
-	bridge.win = handle.WindowOf(app).(*rb.Window)
+	bridge := newInputBridge(app, handle.WindowOf(app).(*rb.Window))
 	bridge.win.SetDispatcher(bridge.dispatch)
 
 	// GUI 端到端测试钩子：设置 GOX_PLAYGROUND_STATE_FILE 后，每 100ms 把 UI 状态

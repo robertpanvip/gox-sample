@@ -73,8 +73,7 @@ func main() {
 	app.SetFrameClock(handle.WindowOf(app).(*rb.Window).FrameClock())
 
 	// 输入翻译层接线（V2 输入面）：SetDispatcher 消费 Rust 原始事件。
-	bridge := &ideBridge{app: app} // app 实现窄接口 gxAppIface
-	bridge.win = handle.WindowOf(app).(*rb.Window)
+	bridge := newIdeBridge(app, handle.WindowOf(app).(*rb.Window)) // app 实现窄接口 gxAppIface
 	bridge.win.SetDispatcher(bridge.dispatch)
 
 	// DEV 模式：打开热更新开关；状态栏显示 [DEV] 让用户确认生效。

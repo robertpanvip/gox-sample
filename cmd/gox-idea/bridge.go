@@ -13,7 +13,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -59,43 +58,58 @@ type ideBridge struct {
 	devArmed       bool
 	devLastSrc     string
 	devReloadTimer *time.Timer
+
+	// ed 是自接管编辑器控制器：文本语义/命中/剪贴板全在 core，本层只喂命令。
+	ed *widgets.ConnectedEditor
 }
 
-// applyTextCommand 把 Rust 事件翻译成中立命令，交给 gox-core 通用适配器执行。
-// 编辑语义（中文整串落地/组字/退格/快捷键/剪贴板/撤销重做）只此一份，
-// 与 demo 单行 Input、playground 多行 Editor 共用；本层只构造 target + 注入平台能力。
-func (b *ideBridge) applyTextCommand(ev rb.InputEvent) bool {
-	cmd, ok := rb.ToTextCommand(ev)
-	if !ok {
-		return false
-	}
+// newIdeBridge 组装自接管编辑器：注入行盒来源 + 平台能力，包住 ui.Ed()，
+// 保证渲染与编辑同一份状态。Ctrl+Enter 运行是应用回调，交给 ConnectedEditor。
+func newIdeBridge(app gxAppIface, win *rb.Window) *ideBridge {
 	env := widgets.TextCommandEnv{
 		ClipboardGet: rb.ClipboardGet,
 		ClipboardSet: func(s string) { rb.ClipboardSet(s) },
 		Escape:       func() { ui.Ed().ClearPreedit(); ui.Ed().ClearSelection() },
 	}
-	return widgets.ApplyTextCommand(ui.Ed(), cmd, env)
+	ed := widgets.NewConnectedEditorWithState(ui.Ed(), rb.EditorLineBoxes(win), env)
+	ed.SetOnRun(ui.TriggerRun)
+	return &ideBridge{app: app, win: win, ed: ed}
 }
 
 // dispatch 实现 rb.Window.SetDispatcher 的回调签名，在 Host 事件泵内同步调用。
 func (b *ideBridge) dispatch(ev rb.InputEvent) {
-	// 文本编辑命令优先交给通用适配器；命中/滚动/光标移动等非文本事件走下方分派。
-	// 注意：不能在此提前 return——下方还有 FlushInteractive 与 DEV 热更新要执行。
-	if !b.applyTextCommand(ev) {
-		switch ev.Kind {
-		case "pointer_down":
-			b.onPointerDown(ev)
-		case "pointer_move":
-			b.onPointerMove(ev)
-		case "pointer_up":
-			b.onPointerUp(ev)
-		case "click":
-			b.onClick(ev)
-		case "wheel":
-			// winit 约定 y 正=向上滚（Rust 侧原样透传），取负转"向下为正行数"。
-			ui.EditorScrollLines(-float64(ev.Y) * 3)
-		case "key":
-			b.onKey(ev)
+	// 分隔条拖拽优先于编辑器（pointer 事件先判断 splitter，抢占则本轮不喂编辑器）。
+	splitterClaimed := false
+	if ev.Kind == "pointer_down" || ev.Kind == "pointer_move" || ev.Kind == "pointer_up" {
+		if b.handleSplitter(ev) {
+			splitterClaimed = true
+		}
+	}
+
+	if !splitterClaimed {
+		// 编辑器输入统一转成 EditorCommand 喂给 ConnectedEditor。
+		if cmd, ok := rb.ToEditorCommand(ev); ok {
+			b.applyEditorCommand(ev, cmd)
+		} else {
+			switch ev.Kind {
+			case "pointer_move":
+				if b.dragging {
+					b.ed.OnEvent(widgets.EditorCommand{
+						Kind:   widgets.EditorCmdPointer,
+						X:      float64(ev.X),
+						Y:      float64(ev.Y),
+						Detail: 1,
+						Shift:  true,
+					})
+				}
+			case "pointer_up":
+				b.dragging = false
+			case "click":
+				b.onClick(ev)
+			case "wheel":
+				// winit 约定 y 正=向上滚，取负转"向下为正行数"。
+				ui.EditorScrollLines(-float64(ev.Y) * 3)
+			}
 		}
 	}
 	// 离散交互事件处理完毕：把本轮 signal 变化预约的帧当场同步提交，
@@ -137,84 +151,85 @@ func (b *ideBridge) scheduleDevReload() {
 
 // ---- 鼠标 ----
 
-func (b *ideBridge) onPointerDown(ev rb.InputEvent) {
-	if !isLeft(ev) {
-		return
-	}
+// handleSplitter 处理分隔条拖拽（优先于编辑器）。返回 true 表示本事件被分隔条消费。
+// pointer_down 起拖、pointer_move 更新尺寸、pointer_up 结束。
+func (b *ideBridge) handleSplitter(ev rb.InputEvent) bool {
 	px, py := ev.X, ev.Y
-	inputLogf("pointer_down px=%.1f py=%.1f node=%s", px, py, ev.NodeID)
-
-	// 分隔条拖拽优先于编辑器选区（与旧装配层顺序一致）。
-	if axis, ok := b.splitterAt(px, py); ok {
-		b.splitDrag = true
-		b.splitAxis = axis
-		b.splitStartX, b.splitStartY = px, py
-		if axis == "v" {
-			b.splitStartW = ui.LayoutProjectW()
-		} else {
-			b.splitStartH = ui.LayoutTerminalH()
+	if ev.Kind == "pointer_down" {
+		if !isLeft(ev) {
+			return false
 		}
-		ui.SetSplitDragging(true)
-		return
+		if axis, ok := b.splitterAt(px, py); ok {
+			b.splitDrag = true
+			b.splitAxis = axis
+			b.splitStartX, b.splitStartY = px, py
+			if axis == "v" {
+				b.splitStartW = ui.LayoutProjectW()
+			} else {
+				b.splitStartH = ui.LayoutTerminalH()
+			}
+			ui.SetSplitDragging(true)
+			return true
+		}
+		return false
 	}
-
-	// 编辑器：定点 / Shift 扩展 / 双击选词 / 三击选行 / 拖拽起点。
-	if line, col, ok := b.editorHit(px, py); ok {
-		shift := hasMod(ev, "shift")
-		now := time.Now()
-		if !shift && now.Sub(b.clickTime) < 400*time.Millisecond &&
-			math.Abs(float64(px-b.clickX)) < 6 && math.Abs(float64(py-b.clickY)) < 6 {
-			b.clickCount++
-		} else {
-			b.clickCount = 1
-		}
-		b.clickTime, b.clickX, b.clickY = now, px, py
-		switch {
-		case shift:
-			ui.EditorExtendTo(line, col)
-		case b.clickCount == 2:
-			ui.EditorSelectWord(line, col)
-		case b.clickCount >= 3:
-			ui.EditorSelectLine(line)
-			b.clickCount = 1 // 四击不再重复选行
-		default:
-			ui.EditorSetSelect(line, col)
-			b.dragging = true
-		}
-	}
-}
-
-func (b *ideBridge) onPointerMove(ev rb.InputEvent) {
-	if b.splitDrag {
+	if ev.Kind == "pointer_move" && b.splitDrag {
 		if b.splitAxis == "v" {
 			ui.SetLayoutProjectW(b.splitStartW + int(ev.X-b.splitStartX))
 		} else {
 			// 终端在下方：向上拖(y 减小)增大高度，故取负号。
 			ui.SetLayoutTerminalH(b.splitStartH - int(ev.Y-b.splitStartY))
 		}
-		// 布局尺寸写在动态子树内部，增量帧不刷新，走完整重绘。
 		if b.rerender != nil {
 			b.rerender()
 		}
-		return
+		return true
 	}
-	if !b.dragging {
-		return
-	}
-	if line, col, ok := b.editorHit(ev.X, ev.Y); ok {
-		ui.EditorExtendTo(line, col)
-	}
-}
-
-func (b *ideBridge) onPointerUp(ev rb.InputEvent) {
-	b.dragging = false
-	if b.splitDrag {
+	if ev.Kind == "pointer_up" && b.splitDrag {
 		b.splitDrag = false
 		ui.SetSplitDragging(false)
 		if b.rerender != nil {
 			b.rerender()
 		}
+		return true
 	}
+	return false
+}
+
+// applyEditorCommand 处理编辑器命令：多击计数、拖拽标志在这里补，
+// 命中定位/选词选行/文本编辑/光标移动全交给 ConnectedEditor。
+func (b *ideBridge) applyEditorCommand(ev rb.InputEvent, cmd widgets.EditorCommand) {
+	switch cmd.Kind {
+	case widgets.EditorCmdPointer:
+		b.updateClickCount(ev)
+		cmd.Detail = b.clickCount
+		if b.clickCount == 1 && isLeft(ev) {
+			b.dragging = true
+		}
+		if hasMod(ev, "shift") {
+			cmd.Kind = widgets.EditorCmdPointerSel
+		}
+	case widgets.EditorCmdPointerSel:
+		// pointer_move 拖拽：已是扩展选区命令。
+	}
+	b.ed.OnEvent(cmd)
+	if cmd.Kind == widgets.EditorCmdPointer || cmd.Kind == widgets.EditorCmdPointerSel {
+		ui.EditorFocus()
+	}
+}
+
+// updateClickCount 400ms 内同点位连续按下累加，模拟 dblclick/tripleclick。
+func (b *ideBridge) updateClickCount(ev rb.InputEvent) {
+	px, py := ev.X, ev.Y
+	now := time.Now()
+	if !hasMod(ev, "shift") &&
+		now.Sub(b.clickTime) < 400*time.Millisecond &&
+		math.Abs(float64(px-b.clickX)) < 6 && math.Abs(float64(py-b.clickY)) < 6 {
+		b.clickCount++
+	} else {
+		b.clickCount = 1
+	}
+	b.clickTime, b.clickX, b.clickY = now, px, py
 }
 
 func (b *ideBridge) onClick(ev rb.InputEvent) {
@@ -261,40 +276,6 @@ func (b *ideBridge) splitterAt(px, py float32) (string, bool) {
 	return "", false
 }
 
-// editorHit 把屏幕点换算成编辑器 (行, 列)：行取 .gx-editor-row 命中框
-// （可见行按 y 排序后序号即文档行号），列换算交给 ui.PickColumn（与 caret
-// 渲染同一套字符度量）。行内前 50 逻辑点是行号槽(42)+间距(8)，点击行号区
-// 等价列 0（PickColumn 对负数返回 0）。
-func (b *ideBridge) editorHit(px, py float32) (int, int, bool) {
-	type rowBox struct{ x, y float32 }
-	var rows []rowBox
-	for _, h := range b.win.DebugAllBoxes() {
-		cls, _ := h["class"].(string)
-		if !strings.Contains(cls, "gx-editor-row") {
-			continue
-		}
-		hh := boxF(h, "h")
-		if hh <= 0 {
-			continue
-		}
-		rows = append(rows, rowBox{boxF(h, "x"), boxF(h, "y")})
-	}
-	if len(rows) == 0 {
-		return 0, 0, false
-	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].y < rows[j].y })
-	for idx, r := range rows {
-		if py >= r.y && py < r.y+22 {
-			relX := float64(px) - (float64(r.x) + 50)
-			col := ui.PickColumn(idx, relX)
-			inputLogf("editorHit px=%.1f py=%.1f r.x=%.1f idx=%d relX=%.1f col=%d",
-				px, py, r.x, idx, relX, col)
-			return idx, col, true
-		}
-	}
-	return 0, 0, false
-}
-
 // findNode 在当前帧场景树里按 NodeID 找节点（与 rustbackend demo 同款）。
 func (b *ideBridge) findNode(id string) *scene.Node {
 	if id == "" || b.app == nil {
@@ -323,66 +304,6 @@ func findNodeIn(n *scene.Node, id string) *scene.Node {
 }
 
 // ---- 键盘 ----
-
-// onKey 快捷键与导航键翻译，映射表与旧 GLFW 装配层逐条对齐。
-func (b *ideBridge) onKey(ev rb.InputEvent) {
-	if ev.Event != "down" && ev.Event != "repeat" {
-		return
-	}
-	ctrl := hasMod(ev, "ctrl")
-	shift := hasMod(ev, "shift")
-	key := strings.ToLower(ev.Text)
-	inputLogf("key text=%q mods=%q ctrl=%v", ev.Text, ev.Mods, ctrl)
-
-	// winit 0.30 的 Named 方向键是 ArrowRight/ArrowLeft/ArrowUp/ArrowDown，
-	// 而翻译层（与旧 GLFW 装配层对齐）用 Right/Left/Up/Down。归一后再匹配，
-	// 否则方向键事件到达但 switch 落空——光标完全不动。
-	switch ev.Text {
-	case "ArrowRight":
-		key = "right"
-	case "ArrowLeft":
-		key = "left"
-	case "ArrowUp":
-		key = "up"
-	case "ArrowDown":
-		key = "down"
-	}
-
-	// 文本编辑命令（Ctrl+A/C/X/V/Z/Y、Backspace、Delete、Escape）已由 Rust 归一为
-	// key_command 并在 applyTextCommand 里统一处理；Ctrl+Enter(运行)、Tab、方向键、
-	// Home/End、Enter(换行) 仍走原始 key，属于应用/几何命令，在此保留。
-	if ctrl && key == "enter" {
-		ui.TriggerRun()
-		return
-	}
-
-	switch key {
-	case "up":
-		ui.EditorMoveEx(-1, 0, shift)
-	case "down":
-		ui.EditorMoveEx(1, 0, shift)
-	case "left":
-		if ctrl {
-			ui.EditorMoveWord(-1, shift)
-		} else {
-			ui.EditorMoveEx(0, -1, shift)
-		}
-	case "right":
-		if ctrl {
-			ui.EditorMoveWord(1, shift)
-		} else {
-			ui.EditorMoveEx(0, 1, shift)
-		}
-	case "home":
-		ui.EditorKeyHome(shift)
-	case "end":
-		ui.EditorKeyEnd(shift)
-	case "enter":
-		ui.EditorNewline()
-	case "tab":
-		ui.EditorInsert("\t")
-	}
-}
 
 // ---- 工具 ----
 
