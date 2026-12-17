@@ -81,7 +81,7 @@ func main() {
 	outDir := flag.String("out", ".", "Offscreen 输出目录")
 	flag.Parse()
 
-	build, count, _ := newPulseApp()
+	build, count, name := newPulseApp()
 
 	// 模拟实时数据流：每 1.4 秒 +1。Offscreen 下不启动，保证截图可重复。
 	if !*offscreen {
@@ -137,22 +137,20 @@ func main() {
 			}
 		}
 
-		// 注：X11 下字符输入走 ime_commit（winit ReceivedCharacter），key 事件
-		// 同时携带字符（原始按键）——这里不消费 key 字符，避免与 ime_commit
-		// 双重输入（实测同字符会写两遍）。GPUI 无 IME 才需要 key 透传。
+		// 文本编辑命令统一走 gox-core 的 ApplyTextCommand（与 backend 主 demo 同源）：
+		// ime_commit 整串落地（不再逐字符，根治中文丢字）、ime_preedit 带候选区间、
+		// backspace/delete 按 grapheme 簇、key_command 覆盖 Ctrl+A/C/V/X/Z/Y。
+		// 编辑语义只此一份，单行 Input 与多行 Editor 共用。
+		if applyTextCommand(app, func() string { return name() }, ev) {
+			return
+		}
+
+		// 非文本命令：焦点 / 点击聚焦与 onClick 冒泡。
+		// 注：key 字符不在此消费——Rust 已把它归一为 ime_commit/key_command，
+		// 重复消费会双重输入（与 Web 端同一组 widgets 命令语义）。
 		switch ev.Kind {
-		case "ime_commit":
-			widgets.ClearPreedit() // 上屏前清掉未上屏的组字预览
-			for _, ch := range ev.Text {
-				widgets.InputChar(focusedInput(app), ch)
-			}
-		case "ime_preedit":
-			// 组字态：未上屏的临时串交给预制 Input 显示层（不进 value/onInput）。
-			widgets.InputPreedit(focusedInput(app), ev.Text)
 		case "focus":
 			widgets.Focus(findNode(app, ev.NodeID))
-		case "backspace":
-			widgets.InputBackspace(focusedInput(app))
 		case "click":
 			// 点击接线：后端已做命中测试（NodeID），按 skia-gallery 同一翻译层
 			// 模式冒泡派发 onClick（此前缺失导致按钮 onClick 全部失灵）。
@@ -200,6 +198,23 @@ func findNodeIn(n *scene.Node, id string) *scene.Node {
 // focusedInput 从当前帧取回聚焦的输入框节点。
 func focusedInput(app *app.App) *scene.Node {
 	return widgets.FocusedInputIn(app.Instance().Root())
+}
+
+// applyTextCommand 把 Rust 事件翻译成中文命令，交给 gox-core 通用适配器执行。
+// 装配层只做三件事：事件→命令转换、构造 target、注入平台能力（剪贴板/Escape）。
+// 编辑语义只在 widgets.ApplyTextCommand 一处，避免逐字符丢字/双重触发/Escape 关窗。
+func applyTextCommand(app *app.App, value func() string, ev rb.InputEvent) bool {
+	cmd, ok := rb.ToTextCommand(ev)
+	if !ok {
+		return false
+	}
+	target := &widgets.InputTarget{Node: focusedInput(app), Value: value}
+	env := widgets.TextCommandEnv{
+		ClipboardGet: rb.ClipboardGet,
+		ClipboardSet: func(s string) { rb.ClipboardSet(s) },
+		Escape:       func() { /* 取消组字/选区由 ApplyTextCommand 内部完成 */ },
+	}
+	return widgets.ApplyTextCommand(target, cmd, env)
 }
 
 // runOffscreen 用 Skia CPU 离屏渲染真实 PULSE 场景树，输出截图与结构化诊断。
