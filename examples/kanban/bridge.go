@@ -28,19 +28,17 @@ func dragColor() string        { return store.DragColor() }
 func dragPX() float64          { return store.DragPX() }
 func dragPY() float64          { return store.DragPY() }
 
-// previewLeft/previewTop：拖拽进行中返回鼠标坐标（略偏移避开光标），否则移到屏幕外隐藏。
-// 用「始终存在的节点 + 动态属性」而非条件渲染，避免 Branch 结构重建在此引擎下不刷新的问题。
-func previewLeft() string {
-	if store.DragKind() == "" {
-		return "-9999"
-	}
-	return fmtNum(store.DragPX() + 14)
+// 抓取点相对卡片左上角的固定偏移：让卡片以鼠标为中心偏上抬起，视觉自然。
+const dragGrabDX = 112.0
+const dragGrabDY = 28.0
+
+// dragLeft/dragTop：整卡拖拽影像（挂在根容器的浮层）的绝对定位坐标。
+// 浮层的 left/top 跟随鼠标；非拖拽时浮层不渲染，这两个值不参与布局。
+func dragLeft() string {
+	return fmtNum(store.DragPX() - dragGrabDX)
 }
-func previewTop() string {
-	if store.DragKind() == "" {
-		return "-9999"
-	}
-	return fmtNum(store.DragPY() + 10)
+func dragTop() string {
+	return fmtNum(store.DragPY() - dragGrabDY)
 }
 
 // ---- 重命名（修改标题）----
@@ -134,9 +132,26 @@ func boardIconLetter(id string) string {
 // dragBegin 在 onDragStart 里调用：写 backend dataTransfer 槽 + 高亮拖拽源 + 启动跟随预览。
 func dragBeginCard(e scene.EventContext, colID, cardID, name, color string) {
 	rb.SetDragPayload(dragPayloadCard(colID, cardID))
-	setDragVisual(cardID, "")
-	beginDragPreview("card", name, color, eventX(e), eventY(e))
+	beginCardDrag(colID, cardID, eventX(e), eventY(e))
 }
+
+// visibleCards：拖拽中把被拎起的卡片从列表过滤掉，让后面卡片流动填补空位。
+func visibleCards(col Column) []Card {
+	dragID := store.DraggingCard()
+	if dragID == "" {
+		return col.Cards
+	}
+	out := make([]Card, 0, len(col.Cards))
+	for _, k := range col.Cards {
+		if k.ID != dragID {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+func dragCard() Card       { return store.DragCard() }
+func dragFromCol() string  { return store.DragFromCol() }
 
 func dragBeginColumn(e scene.EventContext, colID, title string) {
 	rb.SetDragPayload(dragPayloadColumn(colID))

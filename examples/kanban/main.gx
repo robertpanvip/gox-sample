@@ -184,7 +184,7 @@ func ColumnView(props scene.Props) *scene.Instance {
             </div>
         </div>
         <div flex-direction="column" gap="8" overflow="scroll" height="100%" padding="0 2">
-            <For each={c.Cards} key={(k Card) => k.ID}>{(k Card) => <CardView col={c.ID} card={k}/>}</For>
+            <For each={visibleCards(c)} key={(k Card) => k.ID}>{(k Card) => <CardView col={c.ID} card={k}/>}</For>
         </div>
         <div gx-role="button" onClick={() => addCard(c.ID, "新卡片")} bg={SURFACE()} border={LINE()} border-width="1" border-radius={R_SMALL} corner-style="SQUI" height="32" flex-direction="row" align-items="center" justify-content="center" gap="5">
             <span color={C_ACCENT} font-size="13" weight="bold">+</span>
@@ -195,6 +195,9 @@ func ColumnView(props scene.Props) *scene.Instance {
 
 // ---- 主视图 ----
 func KanbanApp(props scene.Props) *scene.Instance {
+    // 飞起的整卡影像挂在根容器（无 overflow 裁剪），absolute 跟随鼠标；
+    // pointer-events=none 让下面的列照常接收 onDragOver/onDrop；原卡片已从
+    // visibleCards 过滤掉，后面卡片流动填补空位（Trello 式真拖拽）。
     return <div width="100%" height="100%" bg={BG()} flex-direction="row" position="relative">
         <Sidebar/>
         <div flex-grow="1" height="100%" flex-direction="column">
@@ -203,10 +206,16 @@ func KanbanApp(props scene.Props) *scene.Instance {
                 <For each={displayColumns()} key={(c Column) => c.ID}>{(c Column) => <ColumnView col={c}/>}</For>
             </div>
         </div>
-        <div position="absolute" left={previewLeft()} top={previewTop()} width="220" bg={PickStr(dragKind() == "", "#00000000", SURFACE2())} border={PickStr(dragKind() == "", "#00000000", C_ACCENT)} border-width="2" border-radius={R_CARD} corner-style="SQUI" padding="10 12" flex-direction="column" gap="6">
-            <div bg={PickStr(dragKind() == "", "#00000000", dragColor())} height="3" width="100%" border-radius="999"/>
-            <span color={PickStr(dragKind() == "", "#00000000", TEXT())} font-size="12" weight="bold" overflow="hidden" white-space="nowrap" width="100%">{dragLabel()}</span>
-            <span color={PickStr(dragKind() == "", "#00000000", TEXT3())} font-size="9">{PickStr(dragKind() == "column", "拖动分组 · 调整顺序", "拖动卡片 · 放到目标分组")}</span>
-        </div>
+        if dragKind() == "card" {
+            <div position="absolute" left={dragLeft()} top={dragTop()} width="224" z-index="200" pointer-events="none" box-shadow="0 16px 32px 6px rgba(0,0,0,0.55)">
+                <CardView col={dragFromCol()} card={dragCard()}/>
+            </div>
+        }
+        if dragKind() == "column" {
+            <div position="absolute" left={dragLeft()} top={dragTop()} width="200" z-index="200" pointer-events="none" box-shadow="0 16px 32px 6px rgba(0,0,0,0.55)" bg={SURFACE2()} border={C_ACCENT} border-width="2" border-radius={R_CARD} corner-style="SQUI" padding="12" flex-direction="column" gap="6">
+                <span color={TEXT()} font-size="12" weight="bold">{dragLabel()}</span>
+                <span color={TEXT3()} font-size="9">拖动分组 · 调整顺序</span>
+            </div>
+        }
     </div>
 }

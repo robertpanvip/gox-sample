@@ -84,13 +84,15 @@ type Store struct {
 	// DraggingCard=正在拖拽的卡片 id。数据变更仍由 moveCard/moveColumn 完成。
 	DragOverCol  signal.Signal[string]
 	DraggingCard signal.Signal[string]
-	// 拖拽预览（跟随鼠标的浮动卡片）。DragPX/DragPY=鼠标实时坐标，
-	// DragLabel/DragColor=被拖卡片文案/色条，DragKind=""/"card"/"column"。
-	DragPX     signal.Signal[float64]
-	DragPY     signal.Signal[float64]
-	DragLabel  signal.Signal[string]
-	DragColor  signal.Signal[string]
-	DragKind   signal.Signal[string]
+	// 拖拽会话（整卡影像）。DragPX/DragPY=鼠标实时坐标；
+	// DragCard/DragFromCol=被拎起的整卡数据与来源列；DragKind=""/"card"/"column"。
+	DragPX      signal.Signal[float64]
+	DragPY      signal.Signal[float64]
+	DragLabel   signal.Signal[string]
+	DragColor   signal.Signal[string]
+	DragKind    signal.Signal[string]
+	DragCard    signal.Signal[Card]
+	DragFromCol signal.Signal[string]
 
 	dataDir string
 }
@@ -118,6 +120,8 @@ func initStore() *Store {
 		DragLabel:    signal.New(""),
 		DragColor:    signal.New(""),
 		DragKind:     signal.New(""),
+		DragCard:     signal.New(Card{}),
+		DragFromCol:  signal.New(""),
 		dataDir:      dir,
 	}
 	// 录制模式强制使用干净种子数据，避免磁盘持久化导致累积。
@@ -412,6 +416,8 @@ func clearDragVisual() {
 	store.DraggingCard("")
 	store.DragOverCol("")
 	store.DragKind("")
+	store.DragCard(Card{})
+	store.DragFromCol("")
 }
 
 // beginDragPreview 在 onDragStart 时记录被拖卡片/列的文案与色条，并给予初始坐标。
@@ -419,6 +425,34 @@ func beginDragPreview(kind, label, color string, x, y float64) {
 	store.DragKind(kind)
 	store.DragLabel(label)
 	store.DragColor(color)
+	store.DragPX(x)
+	store.DragPY(y)
+}
+
+// beginCardDrag 抓起整卡：记录完整卡片数据与来源列，供根容器浮层渲染飞起的整卡。
+func beginCardDrag(colID, cardID string, x, y float64) {
+	b, _ := store.activeBoard()
+	var c Card
+	found := false
+	for _, col := range b.Columns {
+		if col.ID != colID {
+			continue
+		}
+		for _, k := range col.Cards {
+			if k.ID == cardID {
+				c = k
+				found = true
+				break
+			}
+		}
+	}
+	if !found {
+		return
+	}
+	store.DragCard(c)
+	store.DragFromCol(colID)
+	store.DraggingCard(cardID)
+	store.DragKind("card")
 	store.DragPX(x)
 	store.DragPY(y)
 }
