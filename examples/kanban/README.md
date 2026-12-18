@@ -15,31 +15,39 @@
 
 ## 目录与源码
 
-| 文件 | 职责 |
-|---|---|
-| `main.gx` | GX 声明式 UI（组件、布局、事件绑定），**日常只改它** |
-| `main_gx.go` | `gox build main.gx -o main_gx.go` 的转译产物，随示例入库以便 clone 即用 |
-| `model.go` | 数据模型（Board/Column/Card/Tag/Task）+ 增删改 + JSON 持久化 |
-| `bridge.go` | GX 侧调用的无参 signal getter / 派生视图（displayColumns 等）/ 拖拽入口 |
-| `main.go` | 桌面入口 + 离屏渲染 + 录制脚本 |
+采用「GX 唯一真源 + dist 编译目标」结构：
+
+| 路径 | 职责 | 入库 |
+|---|---|---|
+| `app.gx` | **GX 声明式 UI 唯一真源**（组件、布局、事件绑定），日常只改它 | ✅ |
+| `model.go` | 手写依赖：数据模型（Board/Column/Card/Tag/Task）+ 增删改 + JSON 持久化 | ✅ |
+| `bridge.go` | 手写依赖：GX 侧无参 signal getter / 派生视图（displayColumns 等）/ 拖拽入口 | ✅ |
+| `main.go` | 手写依赖：桌面入口 + 离屏渲染 + 录制脚本 | ✅ |
+| `go.mod` / `go.sum` | 模块定义与依赖锁 | ✅ |
+| `build.sh` | 一键构建：`gox dist` → `go build` | ✅ |
+| `dist/` | `gox dist` 生成的编译目标：转译产物 `app.go` + 镜像的手写依赖 + 改写后的 go.mod/go.sum，可独立 `go build` | ❌（.gitignore） |
+
+> 为什么 UI 源文件叫 `app.gx` 而不是 `main.gx`：`gox dist` 按 `main.gx → main.go` 命名转译产物，会与手写入口 `main.go` 撞名并覆盖它。改名 `app.gx` 后产物是 `app.go`，与 `main.go` 共存。源码树不再存放转译产物（旧 `main_gx.go` 已删除），产物只在 `dist/`。
 
 ## 编译运行
 
-三仓需相邻放置（`gox-core` / `gox-backend` / 本仓），`go.mod` 以相对路径 `replace` 引用；本示例已登记在顶层 `go.work`。需要 Go 1.27+ 与 Rust toolchain（Rust 静态库须先在 `gox-backend/rust/rust` 用 `build.sh` 生成）。
+三仓需相邻放置（`gox-core` / `gox-backend` / 本仓），`go.mod` 以相对路径 `replace` 引用。需要 Go 1.27+ 与 Rust toolchain（Rust 静态库须先在 `gox-backend/rust/rust` 用 `build.sh` 生成，或 `scripts/install-rust-prebuilt.sh` 拉取预编译版）。
 
 ```bash
-# 1) 重建 GX 产物（可选：main_gx.go 已入库，clone 即用；改了 main.gx 后需重跑）
-gox build main.gx -o main_gx.go
+# 一键：gox dist 生成 dist/，再编译 dist 出 exe
+./build.sh                       # 需要 PATH 里有 gox；或 GOX=/path/to/gox ./build.sh
 
-# 2) 编译
-go build -o gox-kanban .
+# 等价的两步手动流程
+gox dist . -out ./dist           # 转译 app.gx + 镜像手写依赖 -> dist/
+( cd dist && GOWORK=off go build -o ../gox-kanban . )
 
-# 3) 桌面运行
+# 桌面运行
 ./gox-kanban
 
-# 4) 单次离屏截图 / 录制演示帧序列
+# 单次离屏截图 / 录制演示帧序列
 ./gox-kanban -offscreen -out ./shot
 GX_KANBAN_FRESH=1 ./gox-kanban -record -out ./frames
+GX_KANBAN_FRESH=1 ./gox-kanban -record -smooth -out ./frames-smooth   # 30fps 流畅拖拽
 ```
 
 > **依赖版本**：需相邻 `gox-core` 与 `gox-backend` 为较新版本——backend 胶水层使用的 `InputHitCommand.HitInputID/HitInputX`、`TextCommand` offset 字段由 core 的 IME/Input 容器命中特性提供。三仓保持同步即可正常编译，无需任何本地补丁。

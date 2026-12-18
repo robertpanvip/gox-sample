@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,12 +21,17 @@ func main() {
 	outDir := flag.String("out", ".", "离屏输出目录")
 	record := flag.Bool("record", false, "录制模式：逐帧注入状态出 PNG")
 	frames := flag.Int("frames", 0, "录制帧数")
+	smooth := flag.Bool("smooth", false, "流畅录制模式：连续插值拖拽动画")
 	flag.Parse()
 
 	initStore()
 
 	if *record {
-		if err := runRecord(*outDir, *frames); err != nil {
+		fn := runRecord
+		if *smooth {
+			fn = runRecordSmooth
+		}
+		if err := fn(*outDir, *frames); err != nil {
 			fmt.Fprintln(os.Stderr, "record 失败:", err)
 			os.Exit(1)
 		}
@@ -218,6 +224,115 @@ func runRecord(outDir string, frames int) error {
 			if frames > 0 && f >= frames {
 				return nil
 			}
+		}
+	}
+	return nil
+}
+
+// runRecordSmooth：流畅演示录制。
+// 旧版 runRecord 的一个场景只 LoadApp 一次、连拍 6 张相同帧，12fps 播放时
+// 就是「每 0.5 秒跳一格」的幻灯片。离屏 probe 的动态属性（left/top/bg 等）
+// 是在 LoadApp 构建场景树时求值的，所以这里改为「每帧先推进动画状态，再
+// LoadApp 重建场景树，再截一帧」，并用 30fps + 缓动插值生成连续中间帧。
+func runRecordSmooth(outDir string, frames int) error {
+	if err := os.MkdirAll(outDir, 0755); err != nil {
+		return err
+	}
+	bp := &probe.AppBlueprint{Name: "gox-kanban", Title: "GoX Kanban", Width: 1280, Height: 800, Kind: "gx", Build: func() any { return build() }}
+	cfg := probe.OffscreenConfig{Mode: probe.RenderModeGPUOffscreen, Width: 1280, Height: 800, App: "gox-kanban", Determinism: probe.DeterminismConfig{FixedClockUnixNano: 1700000000000000000, DPR: 1}}
+	driver := probe.AppDriver(rb.NewGPUProbeDriver())
+	defer driver.Close()
+
+	// 干净种子状态，主题固定深色。
+	bs := seedBoards()
+	store.Boards(bs)
+	store.ActiveID(bs[0].ID)
+	store.Search("")
+	store.Theme("dark")
+	store.DragOverCol("")
+	store.DraggingCard("")
+	rb.SetDragPayload("")
+
+	type step struct {
+		label string
+		apply func()
+	}
+	var steps []step
+
+	// 开场静止：让观众看清完整看板。
+	for i := 0; i < 12; i++ {
+		steps = append(steps, step{"开场", func() {}})
+	}
+
+	// 抓起 k1：整卡从原位移出，后面卡片流动填补；飞卡出现在鼠标处。
+	startX, startY := 360.0, 196.0
+	endX, endY := 868.0, 300.0
+	steps = append(steps, step{"抓起卡片", func() {
+		rb.SetDragPayload(dragPayloadCard("c-todo", "k1"))
+		beginCardDrag("c-todo", "k1", startX, startY)
+	}})
+
+	// 拖拽移动：缓动插值 + 抛物线弧度，鼠标途经的列依次高亮。
+	ease := func(t float64) float64 {
+		if t < 0.5 {
+			return 4 * t * t * t
+		}
+		return 1 - math.Pow(-2*t+2, 3)/2
+	}
+	colAtX := func(x float64) string {
+		switch {
+		case x < 486:
+			return "c-todo"
+		case x < 740:
+			return "c-doing"
+		case x < 994:
+			return "c-review"
+		default:
+			return "c-done"
+		}
+	}
+	const moveFrames = 48
+	for i := 1; i <= moveFrames; i++ {
+		t := float64(i) / float64(moveFrames)
+		e := ease(t)
+		x := startX + (endX-startX)*e
+		y := startY + (endY-startY)*e - 46*math.Sin(math.Pi*t)
+		xx, yy, col := x, y, colAtX(x)
+		steps = append(steps, step{"拖拽移动", func() {
+			moveDragPreview(xx, yy)
+			store.DragOverCol(col)
+		}})
+	}
+
+	// 悬停目标列：飞卡停在待验收列上方，列高亮。
+	for i := 0; i < 8; i++ {
+		steps = append(steps, step{"悬停目标列", func() {}})
+	}
+
+	// 落位：卡片进入待验收列，飞卡消失，列恢复。
+	steps = append(steps, step{"落位", func() {
+		dragDropFromBackend("c-review")
+	}})
+
+	// 结果展示：静止展示卡片已在目标列。
+	for i := 0; i < 16; i++ {
+		steps = append(steps, step{"结果", func() {}})
+	}
+
+	f := 0
+	for _, st := range steps {
+		st.apply()
+		if err := driver.LoadApp(bp, cfg); err != nil {
+			return err
+		}
+		path := filepath.Join(outDir, fmt.Sprintf("frame_%04d.png", f))
+		if _, err := driver.Snapshot(probe.SnapshotOpts{Screenshot: true, PNGPath: path}); err != nil {
+			return err
+		}
+		fmt.Printf("frame %04d %s\n", f, st.label)
+		f++
+		if frames > 0 && f >= frames {
+			return nil
 		}
 	}
 	return nil
