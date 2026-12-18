@@ -159,20 +159,44 @@ func (s *Store) activeBoard() (Board, int) {
 	return Board{}, -1
 }
 
+// deepCopyBoards 深拷贝整棵 Board 树（Board→Column→Card→Tag/Task）。
+// signal 用 reflect.DeepEqual 比较新旧值：若原地修改 s.Boards() 返回切片的
+// 元素，会连同 signal 内部保存的"旧值"一起改掉，导致 DeepEqual 相等而跳过
+// 标脏，场景树不重建（拖拽/增删改画面不刷新的根因）。必须在**独立副本**上
+// 修改后再写回，旧值保持不变才能触发响应式更新。
+func deepCopyBoards(src []Board) []Board {
+	out := make([]Board, len(src))
+	for i := range src {
+		b := src[i]
+		b.Columns = make([]Column, len(src[i].Columns))
+		for j := range src[i].Columns {
+			c := src[i].Columns[j]
+			c.Cards = make([]Card, len(src[i].Columns[j].Cards))
+			for k := range src[i].Columns[j].Cards {
+				card := src[i].Columns[j].Cards[k]
+				card.Tags = append([]Tag(nil), src[i].Columns[j].Cards[k].Tags...)
+				card.Tasks = append([]Task(nil), src[i].Columns[j].Cards[k].Tasks...)
+				c.Cards[k] = card
+			}
+			b.Columns[j] = c
+		}
+		b.Tags = append([]Tag(nil), src[i].Tags...)
+		out[i] = b
+	}
+	return out
+}
+
 func mutateBoard(fn func(*Board)) {
 	s := store
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	bs := s.Boards()
+	// 在独立深拷贝上修改，signal 里的旧值不受影响 → DeepEqual 必不相等 → 触发刷新。
+	fresh := deepCopyBoards(s.Boards())
 	_, idx := s.activeBoard()
 	if idx < 0 {
 		return
 	}
-	fn(&bs[idx])
-	// signal 默认用 reflect.DeepEqual 比较；原地改元素会让 old/new 共享底层数组，
-	// 被判定为相等而不触发下游。写入前深拷贝外层切片，确保通知到场景树。
-	fresh := make([]Board, len(bs))
-	copy(fresh, bs)
+	fn(&fresh[idx])
 	s.Boards(fresh)
 	s.save()
 }

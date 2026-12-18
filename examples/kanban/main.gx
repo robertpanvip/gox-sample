@@ -38,6 +38,7 @@ func TEXT()    { return PickStr(theme() == "dark", "#e6edf3", "#1f2328") }
 func TEXT2()   { return PickStr(theme() == "dark", "#9198a1", "#59636e") }
 func TEXT3()   { return PickStr(theme() == "dark", "#6e7681", "#818b98") }
 func LINE()    { return PickStr(theme() == "dark", "#ffffff14", "#1f23281a") }
+func INPUT()   { return PickStr(theme() == "dark", "#21262d", "#eef1f6") }
 
 // ---- 交互辅助（调用 model.go）----
 
@@ -108,7 +109,7 @@ func Toolbar(props scene.Props) *scene.Instance {
             <span color={TEXT3()} font-size="10">{fmt.sprint(len(b.Columns), " 个分组 · ", cardCount(b), " 张卡片")}</span>
         </div>
         <div flex-direction="row" align-items="center" gap="10">
-            <div bg={C_INPUT} border={LINE()} border-width="1" border-radius={R_SMALL} corner-style="SQUI" height="34" padding="0 12" flex-direction="row" align-items="center" width="200">
+            <div bg={INPUT()} border={LINE()} border-width="1" border-radius={R_SMALL} corner-style="SQUI" height="34" padding="0 12" flex-direction="row" align-items="center" width="200">
                 <span color={TEXT3()} font-size="12">⌕</span>
                 <span color={PickStr(len(search()) > 0, TEXT(), TEXT3())} font-size="11" padding="0 0 0 8">{PickStr(len(search()) > 0, search(), "搜索卡片…")}</span>
             </div>
