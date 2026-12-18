@@ -1,0 +1,206 @@
+// GoX Kanban —— 看板桌面应用（参考 Kanri 的 UI/交互，clean-room 重写）。
+// GX 只描述界面与响应式绑定；数据模型/持久化/增删改在 model.go（手写 Go）。
+package main
+
+import (
+    scene "github.com/robertpanvip/gox-core/runtime/scene"
+    "fmt"
+)
+
+// ---- 主题令牌 ----
+const C_BG = "#0d1117"
+const C_PANEL = "#161b22"
+const C_SURFACE = "#1c2128"
+const C_SURFACE2 = "#232a33"
+const C_INPUT = "#21262d"
+const C_LINE = "#ffffff14"
+const C_TEXT = "#e6edf3"
+const C_TEXT2 = "#9198a1"
+const C_TEXT3 = "#6e7681"
+const C_ACCENT = "#4f8cff"
+const C_GREEN = "#3fb950"
+const C_RED = "#f85149"
+const C_PURPLE = "#bc8cff"
+const R_CARD = "10"
+const R_SMALL = "6"
+
+func PickStr(cond bool, a string, b string) string {
+    if cond { return a }
+    return b
+}
+
+// 主题色：根据 theme() 动态取深色/浅色令牌。
+func BG()      { return PickStr(theme() == "dark", "#0d1117", "#f6f8fa") }
+func PANEL()   { return PickStr(theme() == "dark", "#161b22", "#ffffff") }
+func SURFACE() { return PickStr(theme() == "dark", "#1c2128", "#f0f2f5") }
+func SURFACE2(){ return PickStr(theme() == "dark", "#232a33", "#e6eaef") }
+func TEXT()    { return PickStr(theme() == "dark", "#e6edf3", "#1f2328") }
+func TEXT2()   { return PickStr(theme() == "dark", "#9198a1", "#59636e") }
+func TEXT3()   { return PickStr(theme() == "dark", "#6e7681", "#818b98") }
+func LINE()    { return PickStr(theme() == "dark", "#ffffff14", "#1f23281a") }
+
+// ---- 交互辅助（调用 model.go）----
+
+func doSelectBoard(id string)          { selectBoard(id) }
+func doAddBoard()                      { addBoard("新看板", "📋") }
+func doAddColumn()                     { addColumn("新分组") }
+func doToggleTheme()                   { if theme() == "dark" { setTheme("light") } else { setTheme("dark") } }
+func doSetSearch(s string)             { setSearch(s) }
+
+// ---- 侧栏：板列表 ----
+func Sidebar(props scene.Props) *scene.Instance {
+    let bs = boards()
+    let active = activeID()
+    return <div width="220" height="100%" bg={PANEL()} border-right={LINE()} border-right-width="1" flex-direction="column" padding="14" gap="10">
+        <div flex-direction="row" align-items="center" gap="8" padding="2 4 10">
+            <div bg={C_ACCENT} width="26" height="26" border-radius={R_SMALL} corner-style="SQUI" align-items="center" justify-content="center">
+                <span color="#ffffff" font-size="14" weight="bold">K</span>
+            </div>
+            <div flex-direction="column">
+                <span color={TEXT()} font-size="14" weight="bold">GoX Kanban</span>
+                <span color={TEXT3()} font-size="9">看板 · 本地优先</span>
+            </div>
+        </div>
+        <span color={TEXT3()} font-size="10" weight="bold" padding="2 4">我的看板</span>
+        <div flex-direction="column" gap="4" overflow="scroll" height="100%">
+            <For each={bs} key={(b Board) => b.ID}>{(b Board) => <BoardRow board={b} active={active}/>}</For>
+        </div>
+        <div gx-role="button" onClick={() => doAddBoard()} bg={SURFACE()} border={LINE()} border-width="1" border-radius={R_SMALL} corner-style="SQUI" height="34" flex-direction="row" align-items="center" justify-content="center" gap="6">
+            <span color={C_ACCENT} font-size="15" weight="bold">+</span>
+            <span color={TEXT2()} font-size="11" weight="bold">新建看板</span>
+        </div>
+        <div flex-direction="row" align-items="center" gap="6" padding="6 4 0" border-top={LINE()} border-top-width="1">
+            <span color={C_GREEN} width="6" height="6" border-radius="999"/>
+            <span color={TEXT3()} font-size="9">已自动保存到本地</span>
+        </div>
+    </div>
+}
+
+func BoardRow(props scene.Props) *scene.Instance {
+    let b = scene.get[Board](props, "board")()
+    let active = scene.get[string](props, "active")()
+    let chosen = b.ID == active
+    return <div gx-role="button" onClick={() => doSelectBoard(b.ID)} bg={PickStr(chosen, SURFACE2(), "#00000000")} border-radius={R_SMALL} corner-style="SQUI" height="38" flex-direction="row" align-items="center" gap="8" padding="0 10">
+        <div bg={boardIconColor(b.ID)} width="20" height="20" border-radius="6" corner-style="SQUI" align-items="center" justify-content="center">
+            <span color="#ffffff" font-size="10" weight="bold">{boardIconLetter(b.ID)}</span>
+        </div>
+        <span color={PickStr(chosen, TEXT(), TEXT2())} font-size="12" weight={PickStr(chosen, "bold", "normal")} overflow="hidden" white-space="nowrap" width="100%">{b.Title}</span>
+        if chosen {
+            <span bg={C_ACCENT} width="4" height="18" border-radius="999"/>
+        }
+    </div>
+}
+
+// ---- 顶部工具栏 ----
+func Toolbar(props scene.Props) *scene.Instance {
+    let b = activeBoard()
+    return <div height="72" bg={BG()} border-bottom={LINE()} border-bottom-width="1" flex-direction="row" align-items="center" justify-content="space-between" padding="0 24">
+        <div flex-direction="column" gap="3">
+            <div flex-direction="row" align-items="center" gap="8">
+                <div bg={boardIconColor(b.ID)} width="26" height="26" border-radius="7" corner-style="SQUI" align-items="center" justify-content="center">
+                    <span color="#ffffff" font-size="13" weight="bold">{boardIconLetter(b.ID)}</span>
+                </div>
+                <div gx-role="button" onClick={() => doCycleRenameBoard(b.ID, b.Title)} flex-direction="row" align-items="center" gap="4" padding="4 6">
+                    <span color={TEXT()} font-size="20" weight="bold">{b.Title}</span>
+                    <span color={TEXT3()} font-size="10">✎</span>
+                </div>
+            </div>
+            <span color={TEXT3()} font-size="10">{fmt.sprint(len(b.Columns), " 个分组 · ", cardCount(b), " 张卡片")}</span>
+        </div>
+        <div flex-direction="row" align-items="center" gap="10">
+            <div bg={C_INPUT} border={LINE()} border-width="1" border-radius={R_SMALL} corner-style="SQUI" height="34" padding="0 12" flex-direction="row" align-items="center" width="200">
+                <span color={TEXT3()} font-size="12">⌕</span>
+                <span color={PickStr(len(search()) > 0, TEXT(), TEXT3())} font-size="11" padding="0 0 0 8">{PickStr(len(search()) > 0, search(), "搜索卡片…")}</span>
+            </div>
+            <div gx-role="button" onClick={() => doToggleTheme()} bg={SURFACE()} border={LINE()} border-width="1" border-radius={R_SMALL} corner-style="SQUI" height="34" padding="0 12" flex-direction="row" align-items="center">
+                <span color={TEXT2()} font-size="11" weight="bold">◐ 主题</span>
+            </div>
+            <div gx-role="button" onClick={() => doAddColumn()} bg={C_ACCENT} border-radius={R_SMALL} corner-style="SQUI" height="34" padding="0 14" flex-direction="row" align-items="center" gap="5">
+                <span color="#ffffff" font-size="15" weight="bold">+</span>
+                <span color="#ffffff" font-size="11" weight="bold">新建分组</span>
+            </div>
+        </div>
+    </div>
+}
+
+// ---- 卡片 ----
+func CardView(props scene.Props) *scene.Instance {
+    let colID = scene.get[string](props, "col")()
+    let c = scene.get[Card](props, "card")()
+    let done = taskDone(c)
+    let dragging = draggingCard() == c.ID
+    return <div gx-role="button" onDragStart={() => dragBeginCard(colID, c.ID)} onDragEnd={() => dragEnd()} bg={PickStr(dragging, SURFACE2(), SURFACE())} border={PickStr(dragging, C_ACCENT, LINE())} border-width={PickStr(dragging, "2", "1")} border-radius={R_CARD} corner-style="SQUI" flex-direction="column" gap="7" padding="12" width="100%">
+        if len(c.Color) > 0 {
+            <div bg={c.Color} height="3" width="100%" border-radius="999"/>
+        }
+        <span color={TEXT()} font-size="12" weight="bold" overflow="hidden" white-space="nowrap" width="100%">{c.Name}</span>
+        if c.Description != "" {
+            <span color={TEXT3()} font-size="10" overflow="hidden" white-space="nowrap" width="100%">{c.Description}</span>
+        }
+        if len(c.Tags) > 0 {
+            <div flex-direction="row" gap="4" width="100%">
+                <For each={c.Tags} key={(t Tag) => t.ID}>{(t Tag) => <TagChip tag={t}/>}</For>
+            </div>
+        }
+        if done.Total > 0 {
+            <div flex-direction="column" gap="4" width="100%">
+                <div flex-direction="row" align-items="center" justify-content="space-between" width="100%">
+                    <span color={TEXT3()} font-size="9">子任务</span>
+                    <span color={PickStr(done.Done == done.Total, C_GREEN, TEXT3())} font-size="9">{fmt.sprint(done.Done, "/", done.Total)}</span>
+                </div>
+                <div bg="#ffffff12" height="3" border-radius="999" width="100%">
+                    <div bg={C_GREEN} height="3" border-radius="999" width={fmt.sprint(done.Done * 100 / done.Total, "%")}/>
+                </div>
+            </div>
+        }
+        <div flex-direction="row" align-items="center" justify-content="space-between" width="100%">
+            <span color={TEXT3()} font-size="9">{fmt.sprint("#", c.ID)}</span>
+            <div gx-role="button" onClick={() => removeCard(colID, c.ID)} bg="#00000000" border-radius="4" corner-style="SQUI" width="18" height="18" align-items="center" justify-content="center">
+                <span color={TEXT3()} font-size="11">×</span>
+            </div>
+        </div>
+    </div>
+}
+
+func TagChip(props scene.Props) *scene.Instance {
+    let t = scene.get[Tag](props, "tag")()
+    return <span bg={t.Color + "26"} color={t.Color} font-size="9" weight="bold" padding="2 7" border-radius="999" corner-style="SQUI">{t.Text}</span>
+}
+
+// ---- 列 ----
+func ColumnView(props scene.Props) *scene.Instance {
+    let c = scene.get[Column](props, "col")()
+    let over = dragOverCol() == c.ID
+    return <div onDragOver={(e) => dragOver(e, c.ID)} onDrop={(e) => handleDrop(e, c.ID)} width="248" height="100%" bg={PickStr(over, SURFACE2(), PANEL())} border={PickStr(over, C_ACCENT, LINE())} border-width={PickStr(over, "2", "1")} border-radius={R_CARD} corner-style="SQUI" flex-direction="column" gap="10" padding="12" margin="0 6 0 0">
+        <div flex-direction="row" align-items="center" justify-content="space-between" height="24">
+            <div flex-direction="row" align-items="center" gap="7">
+                <div gx-role="button" onDragStart={() => dragBeginColumn(c.ID)} onDragEnd={() => dragEnd()} bg={C_ACCENT} width="10" height="14" border-radius="3" corner-style="SQUI"/>
+                <div gx-role="button" onClick={() => doCycleRenameColumn(c.ID, c.Title)}><span color={TEXT()} font-size="12" weight="bold">{c.Title}</span></div>
+                <span bg={SURFACE2()} color={TEXT3()} font-size="9" padding="1 6" border-radius="999" corner-style="SQUI">{fmt.sprint(len(c.Cards))}</span>
+            </div>
+            <div gx-role="button" onClick={() => removeColumn(c.ID)} bg="#00000000" width="20" height="20" align-items="center" justify-content="center">
+                <span color={TEXT3()} font-size="12">×</span>
+            </div>
+        </div>
+        <div flex-direction="column" gap="8" overflow="scroll" height="100%" padding="0 2">
+            <For each={c.Cards} key={(k Card) => k.ID}>{(k Card) => <CardView col={c.ID} card={k}/>}</For>
+        </div>
+        <div gx-role="button" onClick={() => addCard(c.ID, "新卡片")} bg={SURFACE()} border={LINE()} border-width="1" border-radius={R_SMALL} corner-style="SQUI" height="32" flex-direction="row" align-items="center" justify-content="center" gap="5">
+            <span color={C_ACCENT} font-size="13" weight="bold">+</span>
+            <span color={TEXT2()} font-size="10" weight="bold">添加卡片</span>
+        </div>
+    </div>
+}
+
+// ---- 主视图 ----
+func KanbanApp(props scene.Props) *scene.Instance {
+    return <div width="100%" height="100%" bg={BG()} flex-direction="row">
+        <Sidebar/>
+        <div flex-grow="1" height="100%" flex-direction="column">
+            <Toolbar/>
+            <div flex-grow="1" flex-direction="row" padding="18" overflow="scroll" align-items="flex-start">
+                <For each={displayColumns()} key={(c Column) => c.ID}>{(c Column) => <ColumnView col={c}/>}</For>
+            </div>
+        </div>
+    </div>
+}

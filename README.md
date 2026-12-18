@@ -64,6 +64,7 @@ make clean          # 清理构建产物
 | 示例 | 说明 |
 |---|---|
 | `desktop-demo` | GX → Rust/wgpu 真实桌面窗口，用 gox-core 预制 `widgets` 控件的可输入看板 |
+| `kanban` | GX → Rust/wgpu 看板桌面应用（多看板/搜索/主题/增删改 + 原生拖拽 dataTransfer），参考 Kanri clean-room 重写 |
 | `widget-showcase` / `web-widget-showcase` | Apple macOS 风格组件库的可视化验证（桌面 / Web-wasm） |
 | `icon-gallery` | 具名矢量图标组件集 showcase |
 | `skia-gallery` / `skia-style-demo` / `skia-overlay-demo` | 组件画廊、高级样式（absolute/shadow/虚拟滚动/transition）、浮层命中验证（V2 Rust 后端） |
