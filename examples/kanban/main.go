@@ -177,11 +177,12 @@ func runRecord(outDir string, frames int) error {
 		// 原生拖拽：dragBegin 写入 backend dataTransfer → 高亮目标列 → 从 backend
 		// 读回 payload → handleDrop 落位。真正经 backend 往返。
 		{"拖拽：抓起卡片并高亮待验收", func() {
-			dragBeginCard("c-todo", "k1")
+			dragBeginCard(scene.EventContext{}, "c-todo", "k1", "设计登录页视觉稿", "#a855f7")
 			store.DragOverCol("c-review")
+			moveDragPreview(520, 300)
 		}},
 		{"拖拽落位：k1 移入待验收", func() {
-			dragBeginCard("c-todo", "k1")
+			dragBeginCard(scene.EventContext{}, "c-todo", "k1", "设计登录页视觉稿", "#a855f7")
 			dragDropFromBackend("c-review")
 		}},
 		{"修改标题：看板改名", func() { doCycleRenameBoard("b-work", "产品研发") }},

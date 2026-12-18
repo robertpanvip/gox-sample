@@ -84,6 +84,13 @@ type Store struct {
 	// DraggingCard=正在拖拽的卡片 id。数据变更仍由 moveCard/moveColumn 完成。
 	DragOverCol  signal.Signal[string]
 	DraggingCard signal.Signal[string]
+	// 拖拽预览（跟随鼠标的浮动卡片）。DragPX/DragPY=鼠标实时坐标，
+	// DragLabel/DragColor=被拖卡片文案/色条，DragKind=""/"card"/"column"。
+	DragPX     signal.Signal[float64]
+	DragPY     signal.Signal[float64]
+	DragLabel  signal.Signal[string]
+	DragColor  signal.Signal[string]
+	DragKind   signal.Signal[string]
 
 	dataDir string
 }
@@ -106,6 +113,11 @@ func initStore() *Store {
 		Toast:        signal.New(""),
 		DragOverCol:  signal.New(""),
 		DraggingCard: signal.New(""),
+		DragPX:       signal.New(float64(0)),
+		DragPY:       signal.New(float64(0)),
+		DragLabel:    signal.New(""),
+		DragColor:    signal.New(""),
+		DragKind:     signal.New(""),
 		dataDir:      dir,
 	}
 	// 录制模式强制使用干净种子数据，避免磁盘持久化导致累积。
@@ -399,6 +411,23 @@ func setDragVisual(cardID, overCol string) {
 func clearDragVisual() {
 	store.DraggingCard("")
 	store.DragOverCol("")
+	store.DragKind("")
+}
+
+// beginDragPreview 在 onDragStart 时记录被拖卡片/列的文案与色条，并给予初始坐标。
+func beginDragPreview(kind, label, color string, x, y float64) {
+	store.DragKind(kind)
+	store.DragLabel(label)
+	store.DragColor(color)
+	store.DragPX(x)
+	store.DragPY(y)
+}
+
+// moveDragPreview 在 onDragOver 时用事件携带的实时鼠标坐标更新预览位置。
+// 坐标字符串由 bridge 解析为 float；这里直接接收数值。
+func moveDragPreview(x, y float64) {
+	store.DragPX(x)
+	store.DragPY(y)
 }
 
 func moveColumn(colID string, toIdx int) {

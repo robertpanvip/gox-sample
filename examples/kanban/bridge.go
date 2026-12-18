@@ -1,12 +1,16 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
 	"github.com/robertpanvip/gox-core/runtime/signal"
 	"github.com/robertpanvip/gox-core/runtime/scene"
 )
+
+// fmtNum 把像素坐标转成绝对定位 left/top 可解析的数字字符串。
+func fmtNum(v float64) string { return fmt.Sprintf("%.0f", v) }
 
 // ---- GX 侧直接调用的无参 signal getter / setter ----
 
@@ -18,6 +22,26 @@ func setTheme(v string)        { store.Theme(v) }
 func setSearch(v string)       { store.Search(v) }
 func dragOverCol() string      { return store.DragOverCol() }
 func draggingCard() string     { return store.DraggingCard() }
+func dragKind() string         { return store.DragKind() }
+func dragLabel() string        { return store.DragLabel() }
+func dragColor() string        { return store.DragColor() }
+func dragPX() float64          { return store.DragPX() }
+func dragPY() float64          { return store.DragPY() }
+
+// previewLeft/previewTop：拖拽进行中返回鼠标坐标（略偏移避开光标），否则移到屏幕外隐藏。
+// 用「始终存在的节点 + 动态属性」而非条件渲染，避免 Branch 结构重建在此引擎下不刷新的问题。
+func previewLeft() string {
+	if store.DragKind() == "" {
+		return "-9999"
+	}
+	return fmtNum(store.DragPX() + 14)
+}
+func previewTop() string {
+	if store.DragKind() == "" {
+		return "-9999"
+	}
+	return fmtNum(store.DragPY() + 10)
+}
 
 // ---- 重命名（修改标题）----
 func doRenameBoard(title string)           { if title != "" { renameBoard(title) } }
@@ -107,21 +131,36 @@ func boardIconLetter(id string) string {
 }
 
 // ---- 原生拖拽：dataTransfer 真正经 backend 往返 ----
-// dragBegin 在 onDragStart 里调用：写 backend dataTransfer 槽 + 高亮拖拽源。
-func dragBeginCard(colID, cardID string) {
+// dragBegin 在 onDragStart 里调用：写 backend dataTransfer 槽 + 高亮拖拽源 + 启动跟随预览。
+func dragBeginCard(e scene.EventContext, colID, cardID, name, color string) {
 	rb.SetDragPayload(dragPayloadCard(colID, cardID))
 	setDragVisual(cardID, "")
+	beginDragPreview("card", name, color, eventX(e), eventY(e))
 }
 
-func dragBeginColumn(colID string) {
+func dragBeginColumn(e scene.EventContext, colID, title string) {
 	rb.SetDragPayload(dragPayloadColumn(colID))
 	setDragVisual("", "")
+	beginDragPreview("column", title, "#4f8cff", eventX(e), eventY(e))
 }
 
-// dragOver 在 onDragOver 里调用：高亮当前放置目标列（payload 从 e 读取仅作校验）。
+func eventX(e scene.EventContext) float64 {
+	if e.Synthetic != nil {
+		return e.Synthetic.X
+	}
+	return 0
+}
+func eventY(e scene.EventContext) float64 {
+	if e.Synthetic != nil {
+		return e.Synthetic.Y
+	}
+	return 0
+}
+
+// dragOver 在 onDragOver 里调用：高亮当前放置目标列，并用事件实时坐标移动跟随预览卡片。
 func dragOver(e scene.EventContext, colID string) {
-	_ = e
 	store.DragOverCol(colID)
+	moveDragPreview(eventX(e), eventY(e))
 }
 
 // dragDropCard 在列的 onDrop 里调用：从合成事件读回 backend 透传的 dataTransfer，
