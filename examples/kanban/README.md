@@ -31,7 +31,7 @@
 # 1) 重建 GX 产物（可选：main_gx.go 已入库，clone 即用；改了 main.gx 后需重跑）
 gox build main.gx -o main_gx.go
 
-# 2) 编译（字段漂移说明见下）
+# 2) 编译
 go build -o gox-kanban .
 
 # 3) 桌面运行
@@ -42,7 +42,7 @@ go build -o gox-kanban .
 GX_KANBAN_FRESH=1 ./gox-kanban -record -out ./frames
 ```
 
-> **字段漂移**：当前 `gox-backend/rust/go` 胶水层引用了 `InputHitCommand.HitInputID/HitInputX`、`TextCommand` 的 offset 字段，需与相邻 `gox-core` 版本配套。若编译报这些字段不存在，说明两仓版本未对齐，请同步到匹配版本（与本应用逻辑无关）。
+> **依赖版本**：需相邻 `gox-core` 与 `gox-backend` 为较新版本——backend 胶水层使用的 `InputHitCommand.HitInputID/HitInputX`、`TextCommand` offset 字段由 core 的 IME/Input 容器命中特性提供。三仓保持同步即可正常编译，无需任何本地补丁。
 
 ## 原生拖拽与 dataTransfer（做到 backend）
 
