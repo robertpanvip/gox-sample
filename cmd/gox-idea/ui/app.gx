@@ -345,20 +345,20 @@ pub func TerminalView() *scene.Instance {
         >
             {bottomTabItem("Terminal")}{bottomTabItem("Run")}{bottomTabItem("Problems")}
             <div style={{ flexGrow: 1 }}/>
-            {widgets.Text(scene.Props{"value": func() any { return terminalLines() }, "size": termTabSize, "tone": "muted"})}
+            <widgets.Text value={terminalLines()} size={termTabSize} tone="muted"/>
             <div
-                onClick={() => ToggleTerminal()}
+                onClick={func() any { ToggleTerminal(); return nil }}
                 testid={"tb-bottom-close"}
                 style={{ width: 20, height: 20, alignItems: "center", justifyContent: "center", borderRadius: widgets.RadiusSmall, cursor: "pointer", hover: { background: widgets.UseToken("panelalt")() } }}
             >
-                {widgets.Icon(scene.Props{"name": "close", "size": 12, "tone": "muted"})}
+                <widgets.Icon name="close" size={12} tone="muted"/>
             </div>
         </div>
         <div
             style={{ background: canvasBg(), padding: "6 12", height: terminalHeightPx(), overflow: "auto", fontSize: termTabSize, fontFamily: termOutFont, color: widgets.UseToken("success")() }}
         >
-            < if={bottomTab == "Problems"}>{widgets.Text(scene.Props{"value": func() any { return problemsText() }, "size": termTabSize, "tone": "muted"})}</>
-            < else>{widgets.Text(scene.Props{"value": func() any { return terminalText() }, "size": termTabSize, "tone": "muted"})}</>
+            < if={bottomTab == "Problems"}><widgets.Text value={problemsText()} size={termTabSize} tone="muted"/></>
+            < else><widgets.Text value={terminalText()} size={termTabSize} tone="muted"/></>
         </div>
     </div>
 }
@@ -366,17 +366,17 @@ pub func TerminalView() *scene.Instance {
 // bottomTabItem 底部工具窗标签：点击切换，激活态 accent 加粗。
 func bottomTabItem(label string) *scene.Instance {
     act := bottomTab == label
-    tone := "muted"
+    tabTone := "muted"
     weight := "normal"
     if act {
-        tone = accentColor()
+        tabTone = accentColor()
         weight = "bold"
     }
     return <div
-        onClick={() => SetBottomTab(label)}
+        onClick={func() any { SetBottomTab(label); return nil }}
         style={{ padding: "2 6", cursor: "pointer", borderRadius: widgets.RadiusSmall, hover: { background: widgets.UseToken("panelalt")() } }}
     >
-        {widgets.Text(scene.Props{"value": label, "size": termTabSize, "weight": weight, "tone": tone})}
+        <widgets.Text value={label} size={termTabSize} weight={weight} tone={tabTone}/>
     </div>
 }
 
@@ -499,9 +499,9 @@ func sampleRow(i int) *scene.Instance {
             cursor: "pointer",
             transition: "background .15s",
         }}
-        onClick={() => loadSample(i)}
+        onClick={func() any { loadSample(i); return nil }}
     >
-        {widgets.Text(scene.Props{"value": s.Name, "size": widgets.FontBody, "weight": "bold", "tone": func() any { return sampleRowFg(i) }})}
+        <widgets.Text value={s.Name} size={widgets.FontBody} weight="bold" tone={sampleRowFg(i)}/>
         <div style={{ color: groupColor(s.Group), fontSize: widgets.FontFootnote }}>
             {s.Group + " · " + s.Tag}
         </div>
@@ -830,7 +830,7 @@ func projectChevronSlot(n projectNode, name string, showOpen bool) *scene.Instan
     return <div
         style={{ flexDirection: "row", position: projectChevronPos(n, showOpen), top: "-9999", opacity: projectChevronOpacity(n, showOpen) }}
     >
-        {widgets.Icon(scene.Props{"name": name, "size": 12, "color": mutedColor()})}
+        <widgets.Icon name={name} size={12} color={mutedColor()}/>
     </div>
 }
 
@@ -845,15 +845,15 @@ func projectRowIcon(n projectNode) *scene.Instance {
     if n.isDir {
         // New UI：目录图标为中性灰轮廓文件夹，不再用黄色拟物。
         if n.expanded {
-            return widgets.Icon(scene.Props{"name": "folder", "size": 16, "tone": "muted"})
+            return <widgets.Icon name="folder" size={16} tone="muted"/>
         }
-        return widgets.Icon(scene.Props{"name": "folder", "size": 16, "tone": "faint"})
+        return <widgets.Icon name="folder" size={16} tone="faint"/>
     }
     // 选中行背景是 accent 蓝，图标用 onaccent 提亮，避免蓝图标配蓝底隐形。
     if projectRoot == "" && n.Sample == sampleIndex {
-        return widgets.Icon(scene.Props{"name": "doc", "size": 16, "tone": "onaccent"})
+        return <widgets.Icon name="doc" size={16} tone="onaccent"/>
     }
-    return widgets.Icon(scene.Props{"name": "doc", "size": 16, "tone": projectIconTone(n.label)})
+    return <widgets.Icon name="doc" size={16} tone={projectIconTone(n.label)}/>
 }
 
 // 可见性用 style 叶子属性（position/opacity/padding/margin）表达，避免结构型
@@ -872,7 +872,7 @@ func projectRowText(n projectNode) *scene.Instance {
     // sampleIndex/projectFileSelected signal，行不重建。若传 projectRowFg(n) 的
     // 静态求值结果，激活色会锁定在 build 那一刻，要等下一次整树重建（Run/代码
     // 区更新）才刷新——表现为"点下去之后，等代码区变了左边才变激活色，很卡"。
-    return widgets.Text(scene.Props{"value": n.label, "size": widgets.FontBody, "tone": func() any { return projectRowFg(n) }})
+    return <widgets.Text value={n.label} size={widgets.FontBody} tone={projectRowFg(n)}/>
 }
 
 // Skia 忽略 height=0，但 position:absolute 能让节点脱离父 flex 流（等价于隐藏）。
@@ -925,7 +925,7 @@ func projectRow(n projectNode) *scene.Instance {
             overflow: "hidden",
             hover: { background: widgets.UseToken("panelalt")() },
         }}
-        onClick={() => onProjectRowClick(n)}
+        onClick={func() any { onProjectRowClick(n); return nil }}
     >
         <div style={{ width: strconv.Itoa((n.Depth - 1) * 16), height: 23, flexShrink: 0 }}/>
         {projectChevron(n)}{projectRowIcon(n)}{projectRowText(n)}
@@ -950,29 +950,29 @@ func projectPanel() *scene.Instance {
                 testid={"chip-project-view"}
                 style={{ flexDirection: "row", alignItems: "center", gap: 4, padding: "1 6", borderRadius: widgets.RadiusSmall, cursor: "pointer", hover: { background: widgets.UseToken("panelalt")() } }}
             >
-                {widgets.Text(scene.Props{"value": "Project", "size": widgets.FontFootnote, "weight": "bold", "tone": "text"})}
-                {widgets.Text(scene.Props{"value": "▾", "size": widgets.FontFootnote, "tone": "muted"})}
+                <widgets.Text value="Project" size={widgets.FontFootnote} weight="bold" tone="text"/>
+                <widgets.Text value="▾" size={widgets.FontFootnote} tone="muted"/>
             </div>
-            {widgets.Text(scene.Props{"value": "· " + strconv.Itoa(cnt) + " files", "size": widgets.FontFootnote, "tone": "muted"})}
+            <widgets.Text value={"· " + strconv.Itoa(cnt) + " files"} size={widgets.FontFootnote} tone="muted"/>
         </div>
         <div style={{ flexDirection: "row", gap: 4, padding: "2 0", marginBottom: 8 }}>
             <button
                 onClick={expandAllGroups}
                 style={{ padding: "3 8", borderRadius: widgets.RadiusSmall, cursor: "pointer", background: widgets.UseToken("panelalt")(), borderWidth: widgets.HairlineWidth, border: borderColor() }}
             >
-                {widgets.Icon(scene.Props{"name": "expand-all", "size": 12, "tone": "muted"})}
+                <widgets.Icon name="expand-all" size={12} tone="muted"/>
             </button>
             <button
                 onClick={collapseAllGroups}
                 style={{ padding: "3 8", borderRadius: widgets.RadiusSmall, cursor: "pointer", background: widgets.UseToken("panelalt")(), borderWidth: widgets.HairlineWidth, border: borderColor() }}
             >
-                {widgets.Icon(scene.Props{"name": "collapse-all", "size": 12, "tone": "muted"})}
+                <widgets.Icon name="collapse-all" size={12} tone="muted"/>
             </button>
             <button
                 onClick={locateCurrentFile}
                 style={{ padding: "3 8", borderRadius: widgets.RadiusSmall, cursor: "pointer", background: widgets.UseToken("panelalt")(), borderWidth: widgets.HairlineWidth, border: borderColor() }}
             >
-                {widgets.Icon(scene.Props{"name": "locate", "size": 12, "tone": "muted"})}
+                <widgets.Icon name="locate" size={12} tone="muted"/>
             </button>
         </div>
         <div
@@ -995,7 +995,7 @@ func ideNoop() {}
 
 func menuItem(label string) *scene.Instance {
     return <div style={{ cursor: "pointer", padding: "3 3" }}>
-        {widgets.Text(scene.Props{"value": label, "size": widgets.FontFootnote, "tone": "muted"})}
+        <widgets.Text value={label} size={widgets.FontFootnote} tone="muted"/>
     </div>
 }
 
@@ -1024,7 +1024,7 @@ func menuRow(label string, fn func()) *scene.Instance {
         onClick={func() { fn(); openMenu = "" }}
         style={{ flexDirection: "row", alignItems: "center", height: 30, padding: "0 14", cursor: "pointer", hover: { background: widgets.UseToken("panelalt")() } }}
     >
-        {widgets.Text(scene.Props{"value": label, "size": "12", "tone": "text"})}
+        <widgets.Text value={label} size="12" tone="text"/>
     </div>
 }
 
@@ -1039,16 +1039,12 @@ func menuBox(inner func() any) *scene.Instance {
 
 // menuPopup trigger 与浮层内容组装成受控 Popover（外部点击由 scrim 关闭）。
 func menuPopup(label string, name string, content func() *scene.Instance) *scene.Instance {
-    return widgets.Popover(scene.Props{
-        "open":         func() bool { return openMenu == name },
-        "onOpenChange": func(v bool) { if v { openMenu = name } else { openMenu = "" } },
-        "placement":    "bottom-start",
-        "offset":       "2",
-        "noScrim":      true,
-        "width":        "200",
-        "trigger":      func() any { return menuTrigger(label, name) },
-        "content":      func() any { return content() },
-    })
+    onChange := func(v bool) {
+        if v { openMenu = name } else { openMenu = "" }
+    }
+    trigger := func() any { return menuTrigger(label, name) }
+    body := func() any { return content() }
+    return <widgets.Popover open={openMenu == name} onOpenChange={onChange} placement="bottom-start" offset="2" noScrim={true} width="200" trigger={trigger} content={body}/>
 }
 
 func menuTrigger(label string, name string) *scene.Instance {
@@ -1057,15 +1053,15 @@ func menuTrigger(label string, name string) *scene.Instance {
     // 弹出的却是 File 菜单、高亮却不在 File 上——用户感知为"点击与弹出/高亮不对应"。
     // 注意：scene.Prop 只识别 func() any 为动态 getter；func() string 会被当成
     // 静态值，故这里必须包一层 func() any，否则高亮仍不生效。
-    tone := func() any {
+    let tone = Signal.computed(func() string {
         if openMenu == name { return "text" }
         return "muted"
-    }
+    })
     return <div
         onClick={func(e scene.EventContext) { if e.Synthetic != nil { e.Synthetic.StopPropagation() }; SetMenu(name) }}
         style={{ padding: "3 8", cursor: "pointer", borderRadius: widgets.RadiusSmall, background: widgets.UseToken("panelalt")(), hover: { background: widgets.UseToken("panelalt")() } }}
     >
-        {widgets.Text(scene.Props{"value": label, "size": widgets.FontFootnote, "tone": tone})}
+        <widgets.Text value={label} size={widgets.FontFootnote} tone={tone}/>
     </div>
 }
 
@@ -1112,28 +1108,28 @@ func menuBar() *scene.Instance {
         {menuItem("Refactor")}{menuPopup("Run", "Run", runMenuContent)}{menuItem("Tools")}
         {menuItem("Git")}{menuItem("Window")}{menuItem("Help")}
         <div style={{ flexGrow: 1 }}/>
-        {widgets.Text(scene.Props{"value": "GoX IDE", "size": widgets.FontFootnote, "tone": "muted"})}
+        <widgets.Text value="GoX IDE" size={widgets.FontFootnote} tone="muted"/>
     </div>
 }
 
 func iconButton(name string, fn func()) *scene.Instance {
     return <div
-        onClick={() => fn()}
+        onClick={func() any { fn(); return nil }}
         testid={"btn-" + name}
         style={{ width: 28, height: 26, alignItems: "center", justifyContent: "center", borderRadius: widgets.RadiusSmall, cursor: "pointer", hover: { background: widgets.UseToken("panelalt")() } }}
     >
-        {widgets.Icon(scene.Props{"name": name, "size": 16, "tone": "muted"})}
+        <widgets.Icon name={name} size={16} tone="muted"/>
     </div>
 }
 
 func runButton() *scene.Instance {
     return <div
-        onClick={() => TriggerRun()}
+        onClick={func() any { TriggerRun(); return nil }}
         testid={"btn-run"}
         style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 26, padding: "0 12", borderRadius: widgets.RadiusSmall, background: accentColor(), cursor: "pointer" }}
     >
-        {widgets.Icon(scene.Props{"name": "play", "size": 14, "color": widgets.UseToken("onaccent")()})}
-        {widgets.Text(scene.Props{"value": "Run", "size": widgets.FontFootnote, "weight": "bold", "tone": widgets.UseToken("onaccent")()})}
+        <widgets.Icon name="play" size={14} color={widgets.UseToken("onaccent")()}/>
+        <widgets.Text value="Run" size={widgets.FontFootnote} weight="bold" tone={widgets.UseToken("onaccent")()}/>
     </div>
 }
 
@@ -1159,12 +1155,12 @@ func breadcrumbText() string {
 // （WebStorm New UI 里项目名 chip 就是第一入口）。
 func projectChip() *scene.Instance {
     return <div
-        onClick={() => ToggleProjectPanel()}
+        onClick={func() any { ToggleProjectPanel(); return nil }}
         testid={"chip-project"}
         style={{ flexDirection: "row", alignItems: "center", gap: 6, padding: "3 8", borderRadius: widgets.RadiusSmall, cursor: "pointer", hover: { background: widgets.UseToken("panelalt")() } }}
     >
-        {widgets.Text(scene.Props{"value": "gox-idea", "size": "12", "weight": "bold", "tone": "text"})}
-        {widgets.Text(scene.Props{"value": "▾", "size": "12", "tone": "muted"})}
+        <widgets.Text value="gox-idea" size="12" weight="bold" tone="text"/>
+        <widgets.Text value="▾" size="12" tone="muted"/>
     </div>
 }
 
@@ -1175,9 +1171,9 @@ func runConfigChip() *scene.Instance {
         testid={"chip-run-config"}
         style={{ flexDirection: "row", alignItems: "center", gap: 5, padding: "3 8", borderRadius: widgets.RadiusSmall, background: widgets.UseToken("panelalt")(), cursor: "pointer" }}
     >
-        {widgets.Icon(scene.Props{"name": "play", "size": 11, "tone": "muted"})}
-        {widgets.Text(scene.Props{"value": "Current Example", "size": "12", "tone": "text"})}
-        {widgets.Text(scene.Props{"value": "▾", "size": "12", "tone": "muted"})}
+        <widgets.Icon name="play" size={11} tone="muted"/>
+        <widgets.Text value="Current Example" size="12" tone="text"/>
+        <widgets.Text value="▾" size="12" tone="muted"/>
     </div>
 }
 
@@ -1191,7 +1187,7 @@ func ideToolbar() *scene.Instance {
         <div style={{ width: 1, height: 18, background: borderColor() }}/>
         {iconButton("chevron-left", prevSample)}{iconButton("chevron-right", nextSample)}
         <div style={{ flexGrow: 1 }}/>
-        {widgets.Text(scene.Props{"value": func() any { return breadcrumbText() }, "size": widgets.FontFootnote, "tone": "muted"})}
+        <widgets.Text value={breadcrumbText()} size={widgets.FontFootnote} tone="muted"/>
         <div style={{ width: 10 }}/>
         {runConfigChip()}
         {runButton()}
@@ -1215,7 +1211,7 @@ func editorTabBar() *scene.Instance {
             testid={"tabs-split"}
             style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center", marginRight: 6, borderRadius: widgets.RadiusSmall, cursor: "pointer", hover: { background: widgets.UseToken("panelalt")() } }}
         >
-            {widgets.Icon(scene.Props{"name": "panel", "size": 13, "tone": "muted"})}
+            <widgets.Icon name="panel" size={13} tone="muted"/>
         </div>
     </div>
 }
@@ -1236,16 +1232,16 @@ func tabItem(name string) *scene.Instance {
         return chromeBg()
     }
     return <div
-        onClick={() => SwitchTab(name)}
+        onClick={func() any { SwitchTab(name); return nil }}
         style={{ flexDirection: "row", alignItems: "center", gap: 8, height: 31, padding: "0 12", background: bg(), borderWidth: widgets.HairlineWidth, border: borderColor(), cursor: "pointer" }}
     >
-        {widgets.Icon(scene.Props{"name": "doc", "size": 14, "tone": "blue"})}
-        {widgets.Text(scene.Props{"value": name, "size": widgets.FontFootnote, "tone": func() any { return tone() }})}
+        <widgets.Icon name="doc" size={14} tone="blue"/>
+        <widgets.Text value={name} size={widgets.FontFootnote} tone={tone()}/>
         <div
             onClick={func() { CloseTab(name) }}
             style={{ width: 16, height: 16, alignItems: "center", justifyContent: "center", cursor: "pointer", borderRadius: 8, hover: { background: widgets.UseToken("panelalt")() } }}
         >
-            {widgets.Icon(scene.Props{"name": "close", "size": 12, "tone": "muted"})}
+            <widgets.Icon name="close" size={12} tone="muted"/>
         </div>
     </div>
 }
@@ -1253,17 +1249,17 @@ func tabItem(name string) *scene.Instance {
 // toolStripe 最左侧工具窗口竖栏（Project / Search / VCS / Settings），纯展示导航。
 func stripeButton(name string, active bool, fn func()) *scene.Instance {
     bg := ""
-    tone := "muted"
-    if active { bg = widgets.UseToken("panelalt")(); tone = "blue" }
+    stripeTone := "muted"
+    if active { bg = widgets.UseToken("panelalt")(); stripeTone = "blue" }
     return <div
-        onClick={() => fn()}
+        onClick={func() any { fn(); return nil }}
         testid={"stripe-" + name}
         style={{ flexDirection: "row", alignItems: "center", width: 38, height: 34, borderRadius: widgets.RadiusSmall, background: bg, cursor: "pointer", hover: { background: widgets.UseToken("panelalt")() } }}
     >
         <div testid={"stripe-indicator"} style={{ width: 3, height: 18, borderRadius: 2, background: accentColor(), marginRight: 4, flexShrink: 0 }} if={active}/>
         <div style={{ width: 7, flexShrink: 0 }} else/>
         <div style={{ flexGrow: 1, alignItems: "center", justifyContent: "center" }}>
-            {widgets.Icon(scene.Props{"name": name, "size": 18, "tone": tone})}
+            <widgets.Icon name={name} size={18} tone={stripeTone}/>
         </div>
     </div>
 }
@@ -1283,22 +1279,22 @@ func statusBar() *scene.Instance {
     return <div
         style={{ flexDirection: "row", alignItems: "center", gap: 16, height: 26, padding: "0 12", background: chromeBg(), borderWidth: widgets.HairlineWidth, border: borderColor() }}
     >
-        {widgets.Icon(scene.Props{"name": "bolt", "size": 13, "tone": "muted"})}
-        {widgets.Text(scene.Props{"value": "main", "size": widgets.FontFootnote, "tone": "muted"})}
-        {widgets.Text(scene.Props{"value": "GoX IDE 1.0", "size": widgets.FontFootnote, "tone": "muted"})}
+        <widgets.Icon name="bolt" size={13} tone="muted"/>
+        <widgets.Text value="main" size={widgets.FontFootnote} tone="muted"/>
+        <widgets.Text value="GoX IDE 1.0" size={widgets.FontFootnote} tone="muted"/>
         <div
             onClick={func(e scene.EventContext) { if e.Synthetic != nil { e.Synthetic.StopPropagation() }; SetBottomTab("Problems") }}
             testid={"st-notif"}
             style={{ flexDirection: "row", alignItems: "center", gap: 4, cursor: "pointer" }}
         >
-            {widgets.Text(scene.Props{"value": func() any { return notifText() }, "size": widgets.FontFootnote, "tone": "muted"})}
+            <widgets.Text value={notifText()} size={widgets.FontFootnote} tone="muted"/>
         </div>
         <div style={{ flexGrow: 1 }}/>
-        {widgets.Text(scene.Props{"value": func() any { return EditorStatus() }, "size": widgets.FontFootnote, "tone": "muted"})}
-        {widgets.Text(scene.Props{"value": "Spaces: 4", "size": widgets.FontFootnote, "tone": "muted"})}
-        {widgets.Text(scene.Props{"value": "UTF-8", "size": widgets.FontFootnote, "tone": "muted"})}
-        {widgets.Text(scene.Props{"value": "LF", "size": widgets.FontFootnote, "tone": "muted"})}
-        {widgets.Text(scene.Props{"value": "GX", "size": widgets.FontFootnote, "tone": "muted"})}
+        <widgets.Text value={EditorStatus()} size={widgets.FontFootnote} tone="muted"/>
+        <widgets.Text value="Spaces: 4" size={widgets.FontFootnote} tone="muted"/>
+        <widgets.Text value="UTF-8" size={widgets.FontFootnote} tone="muted"/>
+        <widgets.Text value="LF" size={widgets.FontFootnote} tone="muted"/>
+        <widgets.Text value="GX" size={widgets.FontFootnote} tone="muted"/>
         {memoryIndicator()}
     </div>
 }
@@ -1319,7 +1315,7 @@ func memoryIndicator() *scene.Instance {
         <div style={{ flexDirection: "row", alignItems: "center", width: 46, height: 12, borderRadius: 6, background: widgets.UseToken("panelalt")(), padding: "0 0 0 2" }}>
             <div style={{ width: memFillW(), height: 8, borderRadius: 4, background: widgets.UseToken("success")() }}/>
         </div>
-        {widgets.Text(scene.Props{"value": func() any { return memText() }, "size": "10", "tone": "muted"})}
+        <widgets.Text value={memText()} size="10" tone="muted"/>
     </div>
 }
 

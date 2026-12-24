@@ -12,8 +12,8 @@
 //	resource.MustMount("imgs",  "./assets/imgs")
 //
 //	// 业务侧只写逻辑引用，协议层展开为绝对路径
-//	widgets.Icon(scene.Props{"src": resource.Src("res://icons/house.svg")})
-//	widgets.Img(scene.Props{"src": resource.Src("res://imgs/logo.png")})
+//	<widgets.Icon src={resource.Src("res://icons/house.svg")}/>
+//	<widgets.Img src={resource.Src("res://imgs/logo.png")}/>
 //
 // 设计要点：
 //   - src 既是定位符又是内容，应用侧没有统一资源对象；本包只做「协议 → 路径」
@@ -142,7 +142,7 @@ func Resolve(ref string) (string, error) {
 }
 
 // Src 是 Resolve 的宽松版：res:// 且解析成功返回绝对路径，其余情况返回原串。
-// 适合直接写进 Props["src"]——坏引用由下游安全降级为空图，不影响整棵树构建。
+// 适合直接写进 IconProps.Src / ImgProps.Src——坏引用由下游安全降级为空图，不影响整棵树构建。
 func Src(ref string) string {
 	abs, err := Resolve(ref)
 	if err != nil {

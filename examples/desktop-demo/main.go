@@ -4,6 +4,7 @@
 package main
 
 import (
+	Signal "github.com/robertpanvip/gox-core/runtime/signal"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -36,13 +37,13 @@ func newPulseApp() (build func() any, count signal.Signal[int], name signal.Sign
 	// 所有按钮/卡片/徽章/进度条/输入框均来自后端预制 widgets 库——JSX 只描述语义。
 	build = func() any {
 		return scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "div"}, scene.Op{Code: scene.OpAttr, Arg: "#0b1020", Key: "bg"}, scene.Op{Code: scene.OpAttr, Arg: "640", Key: "height"}, scene.Op{Code: scene.OpAttr, Arg: "28", Key: "padding"}, scene.Op{Code: scene.OpAttr, Arg: "column", Key: "flex-direction"}, scene.Op{Code: scene.OpAttr, Arg: "18", Key: "gap"}, scene.Op{Code: scene.OpComp, Arg: "widgets.row", Slot: 0}, scene.Op{Code: scene.OpComp, Arg: "widgets.row", Slot: 1}, scene.Op{Code: scene.OpComp, Arg: "widgets.card", Slot: 2}, scene.Op{Code: scene.OpComp, Arg: "widgets.card", Slot: 3}, scene.Op{Code: scene.OpComp, Arg: "widgets.row", Slot: 4}, scene.Op{Code: scene.OpClose}}, N: 5}, func() any {
-			return widgets.Row(scene.Props{"gap": "12", "align": "center", "justify": "space-between", "children": func() any {
+			return widgets.Row(widgets.FlexProps{Gap:Signal.New("12"),Align:Signal.New("center"),Justify:Signal.New("space-between"),Children:func() any {
 				return scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "#frag"}, scene.Op{Code: scene.OpComp, Arg: "Brand", Slot: 0}, scene.Op{Code: scene.OpComp, Arg: "widgets.badge", Slot: 1}, scene.Op{Code: scene.OpClose}}, N: 2}, func() any { return Brand(scene.Props{}) }, func() any {
 					return widgets.Badge(widgets.BadgeProps{Label: signal.New("LIVE"), Tone: signal.New("green"), Dot: signal.New(true)})
 				})
-			}})
+			},AlignItems:Signal.New(""),Width:Signal.New(""),})
 		}, func() any {
-			return widgets.Row(scene.Props{"gap": "14", "children": func() any {
+			return widgets.Row(widgets.FlexProps{Gap:Signal.New("14"),Children:func() any {
 				return scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "#frag"}, scene.Op{Code: scene.OpComp, Arg: "widgets.card", Slot: 0}, scene.Op{Code: scene.OpComp, Arg: "widgets.card", Slot: 1}, scene.Op{Code: scene.OpComp, Arg: "widgets.card", Slot: 2}, scene.Op{Code: scene.OpClose}}, N: 3}, func() any {
 					return widgets.Card(widgets.CardProps{Title: signal.New("REQUESTS"), Width: signal.New("196"), Padding: "16", Tone: signal.New("cyan"), Children: scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "#frag"}, scene.Op{Code: scene.OpElem, Arg: "b"}, scene.Op{Code: scene.OpAttr, Arg: "#2dd4bf", Key: "color"}, scene.Op{Code: scene.OpAttr, Arg: "34", Key: "font-size"}, scene.Op{Code: scene.OpAttr, Arg: "bold", Key: "weight"}, scene.Op{Code: scene.OpDynChild, Slot: 0}, scene.Op{Code: scene.OpClose}, scene.Op{Code: scene.OpClose}}, N: 1}, func() any { return fmt.Sprint(count()) })})
 				}, func() any {
@@ -50,7 +51,7 @@ func newPulseApp() (build func() any, count signal.Signal[int], name signal.Sign
 				}, func() any {
 					return widgets.Card(widgets.CardProps{Title: signal.New("UPTIME"), Width: signal.New("196"), Padding: "16", Tone: signal.New("orange"), Children: scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "#frag"}, scene.Op{Code: scene.OpElem, Arg: "b"}, scene.Op{Code: scene.OpAttr, Arg: "#fb923c", Key: "color"}, scene.Op{Code: scene.OpAttr, Arg: "34", Key: "font-size"}, scene.Op{Code: scene.OpAttr, Arg: "bold", Key: "weight"}, scene.Op{Code: scene.OpChildText, Arg: "99.98%"}, scene.Op{Code: scene.OpClose}, scene.Op{Code: scene.OpClose}}, N: 0})})
 				})
-			}})
+			},Align:Signal.New(""),AlignItems:Signal.New(""),Justify:Signal.New(""),Width:Signal.New(""),})
 		}, func() any {
 			return widgets.Card(widgets.CardProps{Title: signal.New("SYSTEM LOAD"), Width: signal.New("624"), Padding: "16", Tone: signal.New("info"), Children: scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "#frag"}, scene.Op{Code: scene.OpComp, Arg: "widgets.progress", Slot: 0}, scene.Op{Code: scene.OpClose}}, N: 1}, func() any {
 				return widgets.Progress(widgets.ProgressProps{Value: signal.Computed(func() int { return loadPct() }), Width: signal.New("560"), Tone: signal.New("cyan"), Label: signal.Computed(func() string { return fmt.Sprint(loadPct()) + "%" })})
@@ -60,7 +61,7 @@ func newPulseApp() (build func() any, count signal.Signal[int], name signal.Sign
 				return widgets.Input(widgets.InputProps{Id: signal.New("operator"), Value: signal.Computed(func() string { return name() }), Placeholder: signal.New("Type your name…"), Width: signal.New("300"), Tone: signal.New(""), Icon: signal.New(""), OnInput: widgets.BindInput(func(s string) { name(s) })})
 			}, func() any { return name() })})
 		}, func() any {
-			return widgets.Row(scene.Props{"gap": "12", "children": func() any {
+			return widgets.Row(widgets.FlexProps{Gap:Signal.New("12"),Children:func() any {
 				return scene.Render(scene.Template{Ops: []scene.Op{scene.Op{Code: scene.OpElem, Arg: "#frag"}, scene.Op{Code: scene.OpComp, Arg: "widgets.button", Slot: 0}, scene.Op{Code: scene.OpComp, Arg: "widgets.button", Slot: 1}, scene.Op{Code: scene.OpComp, Arg: "widgets.button", Slot: 2}, scene.Op{Code: scene.OpClose}}, N: 3}, func() any {
 					return widgets.Button(widgets.ButtonProps{Label: signal.New("+ BOOST"), Variant: signal.New("primary"), Width: signal.New(""), Height: signal.New(""), Icon: signal.New(""), OnClick: scene.Handler(func(ctx scene.EventContext) { count(count() + 10) })})
 				}, func() any {
@@ -68,7 +69,7 @@ func newPulseApp() (build func() any, count signal.Signal[int], name signal.Sign
 				}, func() any {
 					return widgets.Button(widgets.ButtonProps{Label: signal.New("CLEAR"), Variant: signal.New("danger"), Width: signal.New(""), Height: signal.New(""), Icon: signal.New(""), OnClick: scene.Handler(func(ctx scene.EventContext) { name("") })})
 				})
-			}})
+			},Align:Signal.New(""),AlignItems:Signal.New(""),Justify:Signal.New(""),Width:Signal.New(""),})
 		})
 	}
 	return build, count, name

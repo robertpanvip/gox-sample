@@ -3,6 +3,7 @@
 package main
 
 import (
+	Signal "github.com/robertpanvip/gox-core/runtime/signal"
 	"os"
 
 	rb "github.com/gox-projects/gox-backend/rust/go"
@@ -24,19 +25,13 @@ func toAnySlice(kids []*scene.Instance) []any {
 // col 构造纵向容器，children getter 固定返回给定子树列表。
 func col(width string, gap string, kids ...*scene.Instance) *scene.Instance {
 	anyKids := toAnySlice(kids)
-	return widgets.Col(scene.Props{
-		"width": width, "gap": gap,
-		"children": func() any { return anyKids },
-	})
+	return widgets.Col(widgets.FlexProps{Width:Signal.New(width),Gap:Signal.New(gap),Children:func() any { return anyKids },Align:Signal.New(""),AlignItems:Signal.New(""),Justify:Signal.New(""),})
 }
 
 // row 构造横向容器。
 func row(gap string, kids ...*scene.Instance) *scene.Instance {
 	anyKids := toAnySlice(kids)
-	return widgets.Row(scene.Props{
-		"gap":      gap,
-		"children": func() any { return anyKids },
-	})
+	return widgets.Row(widgets.FlexProps{Gap:Signal.New(gap),Children:func() any { return anyKids },Align:Signal.New(""),AlignItems:Signal.New(""),Justify:Signal.New(""),Width:Signal.New(""),})
 }
 
 // section 给内容加一个小标题，模拟组件分组。
@@ -75,67 +70,34 @@ func main() {
 		)),
 		section("输入框 Input", widgets.Input(widgets.InputProps{Id: signal.New(""), Value: signal.Computed(func() string { return text() }), Placeholder: signal.New("点此输入…"), Width: signal.New("380"), Tone: signal.New(""), Icon: signal.New(""), OnInput: widgets.BindInput(func(s string) { text(s) })})),
 		section("勾选 Checkbox / 开关 Switch", col("380", "10",
-			widgets.Checkbox(scene.Props{
-				"checked":  func() any { return agree() },
-				"onChange": widgets.BindBool(func(v bool) { agree(v) }),
-				"label":    func() any { return "我已阅读并同意条款" },
-			}),
-			widgets.Switch(scene.Props{
-				"checked":  func() any { return notify() },
-				"onChange": widgets.BindBool(func(v bool) { notify(v) }),
-				"label":    func() any { return "开启消息通知" },
-			}),
+			widgets.Checkbox(widgets.CheckboxProps{Checked:Signal.Computed(func() bool { return agree() }),OnChange:widgets.BindBool(func(v bool) { agree(v) }),Label:Signal.New("我已阅读并同意条款"),Tone:Signal.New(""),}),
+			widgets.Switch(widgets.SwitchProps{Checked:Signal.Computed(func() bool { return notify() }),OnChange:widgets.BindBool(func(v bool) { notify(v) }),Label:Signal.New("开启消息通知"),Tone:Signal.New(""),}),
 		)),
-		section("单选 RadioGroup", widgets.RadioGroup(scene.Props{
-			"value": func() any { return radio() },
-			"options": []widgets.Option{
+		section("单选 RadioGroup", widgets.RadioGroup(widgets.RadioGroupProps{Value:Signal.Computed(func() string { return radio() }),Options:[]widgets.Option{
 				{Label: "标准版", Value: "a"},
 				{Label: "专业版", Value: "b"},
 				{Label: "企业版（暂不可用）", Value: "c", Disabled: true},
-			},
-			"onChange": widgets.BindValue(func(v string) { radio(v) }),
-		})),
-		section("下拉 Select", widgets.Select(scene.Props{
-			"value":       func() any { return selected() },
-			"options":     []string{"苹果 Apple", "香蕉 Banana", "橙子 Orange"},
-			"onChange":    widgets.BindValue(func(v string) { selected(v) }),
-			"state":       func() any { return selectState },
-			"placeholder": "选择一种水果",
-			"width":       "200",
-		})),
-		section("滑块 Slider", widgets.Slider(scene.Props{
-			"value":    func() any { return volume() },
-			"onChange": widgets.BindNumber(func(v float64) { volume(v) }),
-			"min":      0, "max": 100, "step": 5, "width": "300", "tone": "cyan",
-			"label": func() any { return "音量" },
-		})),
+			},OnChange:widgets.BindValue(func(v string) { radio(v) }),Direction:Signal.New(""),Tone:Signal.New(""),Gap:Signal.New(""),})),
+		section("下拉 Select", widgets.Select(widgets.SelectProps{Value:Signal.Computed(func() string { return selected() }),Options:[]string{"苹果 Apple", "香蕉 Banana", "橙子 Orange"},OnChange:widgets.BindValue(func(v string) { selected(v) }),State:selectState,Placeholder:Signal.New("选择一种水果"),Width:Signal.New("200"),MenuWidth:Signal.New(""),Tone:Signal.New(""),Placement:Signal.New(""),Disabled:Signal.New(false),})),
+		section("滑块 Slider", widgets.Slider(widgets.SliderProps{Value:Signal.Computed(func() float64 { return volume() }),OnChange:widgets.BindNumber(func(v float64) { volume(v) }),Min:0,Max:100,Step:5,Width:"300",Tone:Signal.New("cyan"),Label:Signal.New("音量"),})),
 	)
 
 	// ===== 右栏：展示与反馈 =====
 	rightCol := col("406", "10",
 		section("分段 Segmented / 标签 Tabs", col("380", "10",
-			widgets.Segmented(scene.Props{
-				"value": func() any { return segment() },
-				"segments": []widgets.Option{
+			widgets.Segmented(widgets.SegmentedProps{Value:Signal.Computed(func() string { return segment() }),Segments:[]widgets.Option{
 					{Label: "日", Value: "day"}, {Label: "周", Value: "week"}, {Label: "月", Value: "month"},
-				},
-				"onChange": widgets.BindValue(func(v string) { segment(v) }),
-			}),
-			widgets.Tabs(scene.Props{
-				"value": func() any { return tab() },
-				"tabs": []widgets.Option{
+				},OnChange:widgets.BindValue(func(v string) { segment(v) }),Tone:Signal.New(""),Width:Signal.New(""),}),
+			widgets.Tabs(widgets.TabsProps{Value:Signal.Computed(func() string { return tab() }),Tabs:[]widgets.Option{
 					{Label: "概览", Value: "overview"}, {Label: "明细", Value: "detail"},
-				},
-				"onChange": widgets.BindValue(func(v string) { tab(v) }),
-				"panels": []func() any{
+				},OnChange:widgets.BindValue(func(v string) { tab(v) }),Panels:[]func() any{
 					func() any {
 						return widgets.Text(widgets.TextProps{Value: signal.Computed(func() string { return "这里是概览内容" }), Tone: signal.New("muted"), Size: signal.New("13"), Weight: signal.New(""), Align: signal.New("")})
 					},
 					func() any {
 						return widgets.Text(widgets.TextProps{Value: signal.Computed(func() string { return "这里是明细内容" }), Tone: signal.New("muted"), Size: signal.New("13"), Weight: signal.New(""), Align: signal.New("")})
 					},
-				},
-			}),
+				},Tone:Signal.New(""),Width:Signal.New(""),TabWidth:Signal.New(""),}),
 		)),
 		section("统计 Stat", row("10",
 			widgets.Stat(widgets.StatProps{Value: signal.Computed(func() string { return "12,345" }), Label: signal.Computed(func() string { return "今日访问" }), Delta: signal.Computed(func() string { return "+8.2%" }), Tone: signal.New("green"), Width: signal.New("192")}),
@@ -144,8 +106,8 @@ func main() {
 		section("标签 Tag / 头像 Avatar", row("8",
 			widgets.Tag(widgets.TagProps{Label: signal.Computed(func() string { return "已发布" }), Tone: signal.New("green"), Outline: signal.New(false)}),
 			widgets.Tag(widgets.TagProps{Label: signal.Computed(func() string { return "草稿" }), Tone: signal.New("orange"), Outline: signal.Computed(func() bool { return true })}),
-			widgets.Avatar(scene.Props{"name": func() any { return "Alice" }, "tone": "purple", "size": 36}),
-			widgets.Avatar(scene.Props{"name": func() any { return "Bob" }, "tone": "info", "size": 36}),
+			widgets.Avatar(widgets.AvatarProps{Name:Signal.New("Alice"),Tone:Signal.New("purple"),Size:Signal.New(float64(36)),Text:Signal.New(""),}),
+			widgets.Avatar(widgets.AvatarProps{Name:Signal.New("Bob"),Tone:Signal.New("info"),Size:Signal.New(float64(36)),Text:Signal.New(""),}),
 		)),
 		section("提示 Alert", widgets.Alert(widgets.AlertProps{Title: signal.Computed(func() string { return "系统提示" }), Message: signal.Computed(func() string { return "组件库已就绪，点击左侧控件体验交互。" }), Tone: signal.New("info"), Width: signal.New("380")})),
 		section("进度 Progress / 徽章 Badge", col("380", "10",
@@ -171,9 +133,7 @@ func main() {
 
 	handle := app.Use(rb.NewBackend()) // V2 接入层：gx.use(Backend) 接口值注入
 	app, err := handle.Render(func() any {
-		return widgets.Col(scene.Props{
-			"width": "860", "height": "1040", "padding": "18", "gap": "12", "bg": widgets.ThemeBg,
-			"children": func() any {
+		return widgets.Col(widgets.FlexProps{Width:Signal.New("860"),Height:"1040",Padding:"18",Gap:Signal.New("12"),Bg:widgets.ThemeBg,Children:func() any {
 				return []any{
 					col("824", "3",
 						widgets.Heading(widgets.HeadingProps{Value: signal.Computed(func() string { return "GX 组件库 · Gallery" }), Level: signal.New(1), Tone: signal.New("cyan")}),
@@ -182,43 +142,27 @@ func main() {
 					widgets.Divider(widgets.DividerProps{Width: signal.New("824")}),
 					row("12", leftCol, rightCol),
 					// 模态框：默认关闭，点"打开模态框"按钮弹出。
-					widgets.Modal(scene.Props{
-						"state": func() any { return modalState },
-						"title": func() any { return "确认删除" },
-						"width": "400",
-						"content": func() any {
+					widgets.Modal(widgets.ModalProps{State:modalState,Title:Signal.New("确认删除"),Width:Signal.New("400"),Content:func() any {
 							return col("352", "8",
 								widgets.Text(widgets.TextProps{Value: signal.Computed(func() string { return "确定要删除这个项目吗？此操作不可撤销。" }), Tone: signal.New("text"), Size: signal.New("14"), Weight: signal.New(""), Align: signal.New("")}),
 								widgets.Text(widgets.TextProps{Value: signal.Computed(func() string { return "删除后数据将无法恢复，请谨慎操作。" }), Tone: signal.New("muted"), Size: signal.New("12"), Weight: signal.New(""), Align: signal.New("")}),
 							)
-						},
-						"actions": func() any {
+						},Actions:func() any {
 							return row("8",
 								widgets.Button(widgets.ButtonProps{Label: signal.New("取消"), Variant: signal.New(""), Width: signal.New(""), Height: signal.New(""), Icon: signal.New(""), OnClick: scene.Handler(func(scene.EventContext) { modalState.Close() })}),
 								widgets.Button(widgets.ButtonProps{Label: signal.New("删除"), Variant: signal.New("danger"), Width: signal.New(""), Height: signal.New(""), Icon: signal.New(""), OnClick: scene.Handler(func(scene.EventContext) { modalState.Close() })}),
 							)
-						},
-					}),
+						},Scrim:Signal.New(""),}),
 					// 传送门：右侧浮层提示（演示脱离父级裁剪，自定 absolute 定位）。
-					widgets.Portal(scene.Props{
-						"open": func() bool { return portalShown() },
-						"children": func() any {
-							return widgets.Col(scene.Props{
-								"position": "absolute", "left": "480", "top": "955",
-								"bg": widgets.AppleMaterialReg, "border-radius": widgets.RadiusCard,
-								"border": widgets.AppleHairline, "border-width": "1",
-								"box-shadow": widgets.ShadowFloat, "padding": "14", "gap": "4",
-								"children": func() any {
+					widgets.Portal(widgets.PortalProps{Open:func() bool { return portalShown() },Children:func() any {
+							return widgets.Col(widgets.FlexProps{Position:"absolute",Left:"480",Top:"955",Bg:widgets.AppleMaterialReg,BorderRadius:widgets.RadiusCard,Border:widgets.AppleHairline,BorderWidth:"1",BoxShadow:widgets.ShadowFloat,Padding:"14",Gap:Signal.New("4"),Children:func() any {
 									return []any{
 										widgets.Text(widgets.TextProps{Value: signal.Computed(func() string { return "✓ 已保存到 iCloud" }), Tone: signal.New("green"), Size: signal.New("13"), Weight: signal.New("bold"), Align: signal.New("")}),
 									}
-								},
-							})
-						},
-					}),
+								},Align:Signal.New(""),AlignItems:Signal.New(""),Justify:Signal.New(""),Width:Signal.New(""),})
+						},}),
 				}
-			},
-		})
+			},Align:Signal.New(""),AlignItems:Signal.New(""),Justify:Signal.New(""),})
 	}, app.WindowConfig{Title: "GX 组件库 Gallery", Width: 860, Height: 1040})
 	if err != nil {
 		panic(err)

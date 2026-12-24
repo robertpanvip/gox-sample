@@ -346,9 +346,9 @@ func sampleRow(i int) *scene.Instance {
         }}
         class="gx-sample-row"
         data-index={strconv.Itoa(i)}
-        onClick={() => loadSample(i)}
+        onClick={func() any { LoadSample(i); return nil }}
     >
-        {widgets.Text(scene.Props{"value": s.Name, "size": widgets.FontBody, "weight": "bold", "tone": func() any { return sampleRowFg(i) }})}
+        <widgets.Text value={s.Name} size={widgets.FontBody} weight="bold" tone={sampleRowFg(i)}/>
         <div style={{ color: groupColor(s.Group), fontSize: widgets.FontFootnote }}>{s.Group + " · " + s.Tag}</div>
     </div>
 }
@@ -362,13 +362,7 @@ func sampleList() *scene.Instance {
 // ---- 工具栏 ----
 
 func toolbarButton(label string, icon string, variant string, fn func()) *scene.Instance {
-    return widgets.Button(scene.Props{
-        "label": label,
-        "icon": icon,
-        "variant": variant,
-        "width": "96",
-        "onClick": scene.Handler(func(e scene.EventContext) { fn() }),
-    })
+    return <widgets.Button label={label} icon={icon} variant={variant} width="96" onClick={scene.Handler(func(e scene.EventContext) { fn() })}/>
 }
 
 // toolButton 带定位标记的工具按钮（class/data-action 供 E2E 测试桥导出坐标）。
@@ -391,7 +385,7 @@ func toolbar() *scene.Instance {
         {toolButton("运行", "play", "primary", "run", TriggerRun)}
         {toolButton("主题", "moon", "secondary", "theme", ToggleTheme)}
         {diagButton()}
-        {widgets.Text(scene.Props{"value": func() any { return EditorStatus() }, "size": widgets.FontFootnote, "tone": "muted"})}
+        <widgets.Text value={EditorStatus()} size={widgets.FontFootnote} tone="muted"/>
     </div>
 }
 
@@ -423,23 +417,11 @@ func diagModalContent() any {
 
 // diagModal 诊断弹窗：受控开关 + 多行等宽文本（preWrap 保留换行）。
 func diagModal() *scene.Instance {
-    return widgets.Modal(scene.Props{
-        "open": func() bool { return diagModalOpen },
-        "onOpenChange": SetDiagModalOpen,
-        "title": func() any { return "GPU / 渲染诊断" },
-        "width": "560",
-        "content": diagModalContent,
-        "actions": func() any {
+    return <widgets.Modal open={func() bool { return diagModalOpen }} onOpenChange={SetDiagModalOpen} title="GPU / 渲染诊断" width="560" content={diagModalContent} actions={func() any {
             label := "一键复制诊断"
             if diagCopied { label = "已复制 ✓" }
-            return widgets.Button(scene.Props{
-                "label": label,
-                "variant": "primary",
-                "width": "140",
-                "onClick": scene.Handler(func(e scene.EventContext) { CopyDiag() }),
-            })
-        },
-    })
+            return <widgets.Button label={label} variant="primary" width="140" onClick={scene.Handler(func(e scene.EventContext) { CopyDiag() })}/>
+        }}/>
 }
 
 // playgroundFull 桌面/平板布局：原三列结构，根尺寸由视口驱动。
@@ -471,17 +453,14 @@ pub func playgroundFull() *scene.Instance {
                 gap: 4,
             }}
         >
-            {widgets.Heading(scene.Props{"value": "GX Playground", "level": 2, "tone": "text"})}
-            {widgets.Text(scene.Props{
-                "value": "用 GX 写 GX · 桌面与网页同源 · " + strconv.Itoa(n) + " 个示例 · 内建 LSP · Run 解释当前源码",
-                "size": widgets.FontCallout, "tone": "muted",
-            })}
+            <widgets.Heading value="GX Playground" level={2} tone="text"/>
+            <widgets.Text value={"用 GX 写 GX · 桌面与网页同源 · " + strconv.Itoa(n) + " 个示例 · 内建 LSP · Run 解释当前源码"} size={widgets.FontCallout} tone="muted"/>
         </div>
         <div style={{ flexDirection: "row", gap: 12, padding: 16, flexGrow: 1, height: strconv.Itoa(ViewportH() - 120) }}>
             <div
                 style={{ background: panelBg(), padding: 12, borderRadius: widgets.RadiusCard, width: strconv.Itoa(leftW), flexDirection: "column", gap: 8, borderWidth: widgets.HairlineWidth, border: borderColor(), boxShadow: cardShadow() }}
             >
-                {widgets.Text(scene.Props{"value": "示例  /  " + strconv.Itoa(n), "size": widgets.FontFootnote, "weight": "bold", "tone": "muted"})}
+                <widgets.Text value={"示例  /  " + strconv.Itoa(n)} size={widgets.FontFootnote} weight="bold" tone="muted"/>
                 {sampleList()}
             </div>
             <div style={{ flexDirection: "column", gap: 8, flexGrow: 1 }}>
@@ -510,10 +489,7 @@ func previewPane() *scene.Instance {
             <div style={{ color: accentColor(), fontSize: widgets.FontBody, weight: "bold" }}>
                 ⬤ 实时预览
             </div>
-            {widgets.Text(scene.Props{
-                "value": func() any { return samples()[sampleIndex].Name + " · " + samples()[sampleIndex].Desc },
-                "size": widgets.FontFootnote, "tone": "muted",
-            })}
+            <widgets.Text value={samples()[sampleIndex].Name + " · " + samples()[sampleIndex].Desc} size={widgets.FontFootnote} tone="muted"/>
         </div>
         <div
             style={{ background: appBg(), padding: 12, borderRadius: widgets.RadiusSmall, minHeight: 400, overflow: "auto", borderWidth: widgets.HairlineWidth, border: borderColor() }}
@@ -522,7 +498,7 @@ func previewPane() *scene.Instance {
         </div>
         <div style={{ color: RunInfoColor(), fontSize: widgets.FontFootnote }}>{RunInfo()}</div>
         <div style={{ flexDirection: "column", gap: 4 }}>
-            {widgets.Terminal(scene.Props{"state": consoleState, "height": "140", "title": "Console · println 输出"})}
+            <widgets.Terminal state={consoleState} height="140" title="Console · println 输出"/>
         </div>
     </div>
 }
@@ -544,7 +520,7 @@ pub func playgroundCompact() *scene.Instance {
         }}
     >
         <div style={{ background: panelBg(), padding: "8 12", flexDirection: "column", gap: 2 }}>
-            {widgets.Heading(scene.Props{"value": "GX Playground", "level": 3, "tone": "text"})}
+            <widgets.Heading value="GX Playground" level={3} tone="text"/>
         </div>
         <div style={{ flexDirection: "row", gap: 6, padding: "4 12", alignItems: "center" }}>
             {toolButton("‹ 上一个", "chevron-left", "secondary", "prev", prevSample)}
@@ -557,7 +533,7 @@ pub func playgroundCompact() *scene.Instance {
             <div
                 style={{ background: panelBg(), padding: 8, borderRadius: widgets.RadiusCard, flexDirection: "column", gap: 6, borderWidth: widgets.HairlineWidth, border: borderColor(), boxShadow: cardShadow(), height: 124, overflow: "hidden" }}
             >
-                {widgets.Text(scene.Props{"value": "示例  /  " + strconv.Itoa(n), "size": widgets.FontFootnote, "weight": "bold", "tone": "muted"})}
+                <widgets.Text value={"示例  /  " + strconv.Itoa(n)} size={widgets.FontFootnote} weight="bold" tone="muted"/>
                 <div style={{ flexDirection: "column", gap: 4, flexGrow: 1, overflow: "auto" }} class="gx-sample-list">
                     <For each={Indices(len(samples()))}>{(i int) => sampleRow(i)}</For>
                 </div>
@@ -573,7 +549,7 @@ pub func playgroundCompact() *scene.Instance {
         <div style={{ flexDirection: "column", gap: 4, padding: "6 12" }}>
             <div style={{ color: RunInfoColor(), fontSize: widgets.FontFootnote }}>{RunInfo()}</div>
             <div style={{ color: widgets.ThemeFaint, fontSize: "11", fontFamily: "monospace" }}>{DiagText()}</div>
-            {widgets.Terminal(scene.Props{"state": consoleState, "height": "64", "title": "Console"})}
+            <widgets.Terminal state={consoleState} height="64" title="Console"/>
         </div>
         {KeyboardBar()}
     </div>
@@ -646,7 +622,7 @@ func vkKey(label string, key string, w int) *scene.Instance {
         data-key={key}
         onClick={scene.Handler(func(e scene.EventContext) { vkDispatch(key) })}
     >
-        {widgets.Text(scene.Props{"value": label, "size": widgets.FontFootnote, "tone": "text"})}
+        <widgets.Text value={label} size={widgets.FontFootnote} tone="text"/>
     </div>
 }
 

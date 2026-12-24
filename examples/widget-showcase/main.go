@@ -36,23 +36,17 @@ func toAny(kids ...*scene.Instance) []any {
 
 func col(w, gap string, kids ...*scene.Instance) *scene.Instance {
 	a := toAny(kids...)
-	return widgets.Col(scene.Props{"width": w, "gap": gap, "children": func() any { return a }})
+	return widgets.Col(widgets.FlexProps{Width:Signal.New(w),Gap:Signal.New(gap),Children:func() any { return a },Align:Signal.New(""),AlignItems:Signal.New(""),Justify:Signal.New(""),})
 }
 func row(gap string, kids ...*scene.Instance) *scene.Instance {
 	a := toAny(kids...)
-	return widgets.Row(scene.Props{"gap": gap, "children": func() any { return a }})
+	return widgets.Row(widgets.FlexProps{Gap:Signal.New(gap),Children:func() any { return a },Align:Signal.New(""),AlignItems:Signal.New(""),Justify:Signal.New(""),Width:Signal.New(""),})
 }
 
 // group 是一个"设置分组"卡片：标题 + 内容，模拟 macOS Settings 的分组卡片。
 func group(title string, w string, kids ...*scene.Instance) *scene.Instance {
 	a := toAny(kids...)
-	return widgets.Col(scene.Props{
-		"width": w, "gap": "12", "padding": "20",
-		"bg": widgets.UseToken("panel")(), "border-radius": widgets.RadiusPanel,
-		"border": widgets.UseToken("hairline")(), "border-width": "1",
-		"box-shadow": widgets.ShadowCard,
-		"children":   func() any { return a },
-	})
+	return widgets.Col(widgets.FlexProps{Width:Signal.New(w),Gap:Signal.New("12"),Padding:"20",Bg:widgets.UseToken("panel")(),BorderRadius:widgets.RadiusPanel,Border:widgets.UseToken("hairline")(),BorderWidth:"1",BoxShadow:widgets.ShadowCard,Children:func() any { return a },Align:Signal.New(""),AlignItems:Signal.New(""),Justify:Signal.New(""),})
 }
 
 func label(s string, size string, tone string) *scene.Instance {
@@ -69,12 +63,12 @@ func sectionTitleIcon(s, iconName string) *scene.Instance {
 	if iconName == "" {
 		return txt
 	}
-	return widgets.Row(scene.Props{"gap": "8", "align": "center", "children": func() any {
+	return widgets.Row(widgets.FlexProps{Gap:Signal.New("8"),Align:Signal.New("center"),Children:func() any {
 		return toAny(
-			widgets.Icon(scene.Props{"name": iconName, "size": 17, "tone": "primary"}),
+			widgets.Icon(widgets.IconProps{Name:Signal.New(iconName),Size:17,Tone:Signal.New("primary"),Src:Signal.New(""),Color:Signal.New(""),}),
 			txt,
 		)
-	}})
+	},AlignItems:Signal.New(""),Justify:Signal.New(""),Width:Signal.New(""),})
 }
 
 func noop() scene.Handler { return scene.Handler(func(scene.EventContext) {}) }
@@ -97,21 +91,18 @@ func iconGallery(w string) *scene.Instance {
 		}
 		cells := make([]*scene.Instance, 0, perRow)
 		for _, n := range names[start:end] {
-			cells = append(cells, widgets.Col(scene.Props{
-				"width": "80", "gap": "4", "align": "center",
-				"children": func() any {
+			cells = append(cells, widgets.Col(widgets.FlexProps{Width:Signal.New("80"),Gap:Signal.New("4"),Align:Signal.New("center"),Children:func() any {
 					return toAny(
-						widgets.Icon(scene.Props{"name": n, "size": 22, "tone": "primary"}),
+						widgets.Icon(widgets.IconProps{Name:Signal.New(n),Size:22,Tone:Signal.New("primary"),Src:Signal.New(""),Color:Signal.New(""),}),
 						widgets.Text(widgets.TextProps{Value: Signal.Computed(func() string { return n }), Tone: Signal.New("muted"), Size: Signal.New(widgets.FontFootnote), Weight: Signal.New(""), Align: Signal.New("")}),
 					)
-				},
-			}))
+				},AlignItems:Signal.New(""),Justify:Signal.New(""),}))
 		}
-		rows = append(rows, widgets.Row(scene.Props{"gap": "10", "children": func() any { return toAny(cells...) }}))
+		rows = append(rows, widgets.Row(widgets.FlexProps{Gap:Signal.New("10"),Children:func() any { return toAny(cells...) },Align:Signal.New(""),AlignItems:Signal.New(""),Justify:Signal.New(""),Width:Signal.New(""),}))
 	}
 	return group("图标系统 Icon Set", w,
 		sectionTitleIcon("预制矢量图标 · SVG → canvas", "star"),
-		widgets.Col(scene.Props{"gap": "14", "children": func() any { return toAny(rows...) }}),
+		widgets.Col(widgets.FlexProps{Gap:Signal.New("14"),Children:func() any { return toAny(rows...) },Align:Signal.New(""),AlignItems:Signal.New(""),Justify:Signal.New(""),Width:Signal.New(""),}),
 	)
 }
 

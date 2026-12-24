@@ -4,6 +4,7 @@
 package main
 
 import (
+	Signal "github.com/robertpanvip/gox-core/runtime/signal"
 	"fmt"
 	"os"
 	"strings"
@@ -114,9 +115,7 @@ func main() {
 
 // buildTree 构造全部样式验证场景（原 main 内 Render 闭包抽出）。
 func buildTree() any {
-	return widgets.Col(scene.Props{
-		"width": "900", "height": "1600", "padding": "20", "gap": "14", "bg": "#0b1020",
-		"children": func() any {
+	return widgets.Col(widgets.FlexProps{Width:Signal.New("900"),Height:"1600",Padding:"20",Gap:Signal.New("14"),Bg:"#0b1020",Children:func() any {
 			return []any{
 				label("高级样式验证 · Skia", "#7dd3fc", "20"),
 
@@ -136,16 +135,10 @@ func buildTree() any {
 				}}),
 
 				// 2) box-shadow：带阴影的卡片。
-				box(widgets.Col(scene.Props{
-					"width": 560, "height": 40, "bg": "#1e293b", "border-radius": 10,
-					"box-shadow": "0 6px 16px 2px rgba(0,0,0,0.55)", "padding": 12,
-					"children": func() any { return []any{label("box-shadow · 柔和阴影卡片", "#f8fafc", "15")} },
-				}), nil),
+				box(widgets.Col(widgets.FlexProps{Width:Signal.New("560"),Height:40,Bg:"#1e293b",BorderRadius:10,BoxShadow:"0 6px 16px 2px rgba(0,0,0,0.55)",Padding:12,Children:func() any { return []any{label("box-shadow · 柔和阴影卡片", "#f8fafc", "15")} },Gap:Signal.New(""),Align:Signal.New(""),Justify:Signal.New(""),}), nil),
 
 				// 3) transition：宽度与颜色在 600ms 内缓动。
-				widgets.Col(scene.Props{
-					"width": 560, "gap": 6,
-					"children": func() any {
+				widgets.Col(widgets.FlexProps{Width:Signal.New("560"),Gap:Signal.New("6"),Children:func() any {
 						return []any{
 							label("transition · 宽度/颜色 600ms ease-in-out", "#e2e8f0", "14"),
 							scene.Render(scene.Template{Ops: []scene.Op{
@@ -161,134 +154,76 @@ func buildTree() any {
 								func() any { return barColor() },
 							),
 						}
-					},
-				}),
+					},Align:Signal.New(""),Justify:Signal.New(""),}),
 
 				// 4) overflow + VirtualList：1000 项只渲染可见窗口。
 				label("VirtualList · 1000 项 / 仅渲染可见窗口", "#fbbf24", "14"),
-				widgets.VirtualList(scene.Props{
-					"count": 1000, "item-height": 34, "viewport-height": 170,
-					"overscan": 2, "width": 560, "bg": "#111827",
-					"scroll-top": func() any { return scrollTop() },
-					"render-item": func(i int) *scene.Instance {
+				widgets.VirtualList(widgets.VirtualListProps{Count:1000,ItemHeight:34,ViewportHeight:170,Overscan:2,Width:560,Bg:"#111827",ScrollTop:func() any { return scrollTop() },RenderItem:func(i int) *scene.Instance {
 						bg := "#1e293b"
 						if i%2 == 0 {
 							bg = "#172033"
 						}
-						return widgets.Col(scene.Props{
-							"width": 560, "height": 34, "bg": bg, "padding": 8,
-							"children": func() any {
+						return widgets.Col(widgets.FlexProps{Width:Signal.New("560"),Height:34,Bg:bg,Padding:8,Children:func() any {
 								return []any{label(fmt.Sprintf("  item #%03d", i), "#cbd5e1", "14")}
-							},
-						})
-					},
-				}),
+							},Gap:Signal.New(""),Align:Signal.New(""),Justify:Signal.New(""),})
+					},}),
 
 				// ===== 企业级组件（Tooltip/Form/TimePicker/Table/FilePicker） =====
 				label("企业级组件 · Tooltip / Form / TimePicker / Table / FilePicker", "#c084fc", "18"),
 
 				// 5) Tooltip：state 初始打开，首帧即展示气泡（hover 触发在其它场景）。
-				widgets.Tooltip(scene.Props{
-					"state":     widgets.NewPopoverState(true),
-					"placement": "bottom",
-					"trigger":   func() any { return label("  ⓘ 悬停我 ", "#e2e8f0", "14") },
-					"content":   func() any { return label("  这是一条提示气泡 Tooltip  ", "#f8fafc", "13") },
-					"width":     "200",
-				}),
+				widgets.Tooltip(widgets.TooltipProps{State:widgets.NewPopoverState(true),Placement:Signal.New("bottom"),Trigger:func() any { return label("  ⓘ 悬停我 ", "#e2e8f0", "14") },Content:func() any { return label("  这是一条提示气泡 Tooltip  ", "#f8fafc", "13") },Width:Signal.New("200"),Open:Signal.New(false),Offset:Signal.New(""),}),
 
 				// 6) Form + FormItem：标题/必填/字段错误/提交按钮。
-				widgets.Form(scene.Props{
-					"title":    "账户设置",
-					"width":    "560",
-					"onSubmit": widgets.BindSubmit(func() {}),
-					"children": func() any {
-						return widgets.Col(scene.Props{
-							"width": "540", "gap": "8",
-							"children": func() any {
+				widgets.Form(widgets.FormProps{Title:Signal.New("账户设置"),Width:Signal.New("560"),OnSubmit:widgets.BindSubmit(func() {}),Children:func() any {
+						return widgets.Col(widgets.FlexProps{Width:Signal.New("540"),Gap:Signal.New("8"),Children:func() any {
 								return []any{
-									widgets.FormItem(scene.Props{
-										"label": "邮箱", "name": "email", "required": true,
-										"hint":  "我们不会公开你的邮箱",
-										"error": func() any { return "邮箱格式不正确" },
-										"children": func() any {
+									widgets.FormItem(widgets.FormItemProps{Label:Signal.New("邮箱"),Name:Signal.New("email"),Required:true,Hint:Signal.New("我们不会公开你的邮箱"),Error:func() any { return "邮箱格式不正确" },Children:func() any {
 											return widgets.Input(widgets.InputProps{Id: signal.New(""), Value: signal.Computed(func() string { return "demo@gox.dev" }), Placeholder: signal.New(""), Width: signal.New("260"), Tone: signal.New(""), Icon: signal.New(""), OnInput: nil})
-										},
-									}),
-									widgets.FormItem(scene.Props{
-										"label": "昵称", "name": "nick",
-										"children": func() any {
+										},Width:Signal.New(""),}),
+									widgets.FormItem(widgets.FormItemProps{Label:Signal.New("昵称"),Name:Signal.New("nick"),Children:func() any {
 											return widgets.Input(widgets.InputProps{Id: signal.New(""), Value: signal.Computed(func() string { return "Gox 用户" }), Placeholder: signal.New(""), Width: signal.New("260"), Tone: signal.New(""), Icon: signal.New(""), OnInput: nil})
-										},
-									}),
+										},Hint:Signal.New(""),Width:Signal.New(""),}),
 								}
-							},
-						})
-					},
-				}),
+							},Align:Signal.New(""),Justify:Signal.New(""),})
+					},Gap:Signal.New(""),SubmitLabel:Signal.New(""),}),
 
 				// 7) TimePicker：带秒的 24 小时制。
-				widgets.Row(scene.Props{
-					"width": "560", "gap": "10", "align-items": "center",
-					"children": func() any {
+				widgets.Row(widgets.FlexProps{Width:Signal.New("560"),Gap:Signal.New("10"),AlignItems:Signal.New("center"),Children:func() any {
 						return []any{
 							label("TimePicker:", "#94a3b8", "14"),
-							widgets.TimePicker(scene.Props{
-								"value":        func() any { return "09:30:15" },
-								"with-seconds": true, "width": "110",
-							}),
+							widgets.TimePicker(widgets.TimePickerProps{Value:func() any { return "09:30:15" },WithSeconds:true,Width:Signal.New("110"),Tone:Signal.New(""),Placeholder:Signal.New(""),}),
 						}
-					},
-				}),
+					},Align:Signal.New(""),Justify:Signal.New(""),}),
 
 				// 7b) Select：下拉选择，signal 驱动当前值 + 回写。
-				widgets.Row(scene.Props{
-					"width": "560", "gap": "10", "align-items": "center",
-					"children": func() any {
+				widgets.Row(widgets.FlexProps{Width:Signal.New("560"),Gap:Signal.New("10"),AlignItems:Signal.New("center"),Children:func() any {
 						return []any{
 							label("Select:", "#94a3b8", "14"),
-							widgets.Select(scene.Props{
-								"value":       func() any { return fruit() },
-								"options":     []string{"苹果 Apple", "香蕉 Banana", "橙子 Orange", "葡萄 Grape"},
-								"placeholder": "选择一种水果",
-								"width":       "200",
-								"onChange":    widgets.BindValue(func(v string) { fruit(v) }),
-							}),
+							widgets.Select(widgets.SelectProps{Value:Signal.Computed(func() string { return fruit() }),Options:[]string{"苹果 Apple", "香蕉 Banana", "橙子 Orange", "葡萄 Grape"},Placeholder:Signal.New("选择一种水果"),Width:Signal.New("200"),OnChange:widgets.BindValue(func(v string) { fruit(v) }),MenuWidth:Signal.New(""),Tone:Signal.New(""),Placement:Signal.New(""),Disabled:Signal.New(false),}),
 						}
-					},
-				}),
+					},Align:Signal.New(""),Justify:Signal.New(""),}),
 
 				// 8) Table：3 列 8 行，斑马纹 + 可排序列头。
-				widgets.Table(scene.Props{
-					"columns": []widgets.TableColumn{
+				widgets.Table(widgets.TableProps{Columns:[]widgets.TableColumn{
 						{Key: "name", Title: "姓名", Width: "120", Sortable: true},
 						{Key: "role", Title: "角色", Width: "120"},
 						{Key: "city", Title: "城市", Width: "120"},
-					},
-					"rows": func() any {
+					},Rows:func() any {
 						names := []string{"张三", "李四", "王五", "赵六", "钱七", "孙八", "周九", "吴十"}
 						rows := make([]any, len(names))
 						for i, n := range names {
 							rows[i] = []string{n, "工程师", []string{"北京", "上海", "深圳", "杭州"}[i%4]}
 						}
 						return rows
-					},
-					"scroll-top":      func() float64 { return 0 },
-					"row-height":      30,
-					"viewport-height": 250,
-					"width":           "560",
-				}),
+					},ScrollTop:func() float64 { return 0 },RowHeight:30,ViewportHeight:250,Width:Signal.New("560"),}),
 
 				// 9) FilePicker：点击才弹原生对话框，截图不会触发，安全展示。
-				widgets.FilePicker(scene.Props{
-					"label": "选择文件…", "width": "200",
-					"onPick": widgets.BindPick(func([]string) {}),
-				}),
+				widgets.FilePicker(widgets.FilePickerProps{Label:Signal.New("选择文件…"),Width:Signal.New("200"),OnPick:widgets.BindPick(func([]string) {}),Tone:Signal.New(""),}),
 
 				// ===== Context / Theme：运行时主题切换 =====
 				label("Context / Theme · 运行时切换主题", "#f472b6", "18"),
-				widgets.Row(scene.Props{
-					"width": "560", "gap": "10", "align-items": "center",
-					"children": func() any {
+				widgets.Row(widgets.FlexProps{Width:Signal.New("560"),Gap:Signal.New("10"),AlignItems:Signal.New("center"),Children:func() any {
 						return []any{
 							widgets.Button(widgets.ButtonProps{Label: signal.New("深色"), Variant: signal.New("secondary"), Width: signal.New("80"), Height: signal.New(""), Icon: signal.New(""), OnClick: scene.Handler(func(scene.EventContext) { widgets.SetTheme(widgets.DarkTheme) })}),
 							widgets.Button(widgets.ButtonProps{Label: signal.New("浅色"), Variant: signal.New("secondary"), Width: signal.New("80"), Height: signal.New(""), Icon: signal.New(""), OnClick: scene.Handler(func(scene.EventContext) { widgets.SetTheme(widgets.LightTheme) })}),
@@ -313,8 +248,7 @@ func buildTree() any {
 								func() any { return widgets.UseTheme()().Name },
 							),
 						}
-					},
-				}),
+					},Align:Signal.New(""),Justify:Signal.New(""),}),
 				// 主题强调色块：dynAttr(bg) 读 UseToken("accent")。
 				scene.Render(scene.Template{Ops: []scene.Op{
 					{Code: scene.OpElem, Arg: "div"},
@@ -325,8 +259,7 @@ func buildTree() any {
 					{Code: scene.OpClose},
 				}, N: 1}, func() any { return widgets.UseToken("accent")() }),
 			}
-		},
-	})
+		},Align:Signal.New(""),Justify:Signal.New(""),})
 }
 
 // findNode 在当前帧场景树里按 NodeID 找节点（焦点事件定位用）。
