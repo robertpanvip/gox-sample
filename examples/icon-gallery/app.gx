@@ -2,8 +2,7 @@
 // 用 GX 语言编写，展示 widgets 组件库预制的具名图标组件（IconXxx）与全部内置图标。
 //
 // 演示两点：
-//   1. 具名组件强类型用法：<widgets.iconHouse size="24" tone="blue"/>（源码小写，
-//      编译器 upperFirst 还原为 widgets.IconHouse）；
+//   1. 具名组件强类型用法：<widgets.IconHouse size="24" tone="blue"/>（组件名大写开头）；
 //   2. 全量图标网格：<For each={names}> + 通用 <widgets.icon name={name}/> 遍历
 //      runtime/icon.Names() 的全部内置图标名。
 //
@@ -23,12 +22,12 @@ import (
 // NamedDemo 具名组件演示行：直接以组件形式引用预制图标，size/color/tone 由 props 决定。
 pub func NamedDemo(props scene.Props) *scene.Instance {
     return <div flex-direction="row" gap="18" align="center">
-        <widgets.iconHouse size="28" tone="blue"/>
-        <widgets.iconSearch size="28" tone="primary"/>
-        <widgets.iconHeart size="28" color="#ff453a"/>
-        <widgets.iconStar size="28" tone="orange"/>
-        <widgets.iconGear size="28" tone="primary"/>
-        <widgets.iconBolt size="28" tone="yellow"/>
+        <widgets.IconHouse size="28" tone="blue"/>
+        <widgets.IconSearch size="28" tone="primary"/>
+        <widgets.IconHeart size="28" color="#ff453a"/>
+        <widgets.IconStar size="28" tone="orange"/>
+        <widgets.IconGear size="28" tone="primary"/>
+        <widgets.IconBolt size="28" tone="yellow"/>
     </div>
 }
 
